@@ -61,6 +61,8 @@ export class Fighter {
   slot = 1
   state: State = 'Idle'
   motion = 'idle'
+  lateral = 0
+  longitudinal = 0
   action = ''
   age = 0
   duration = 0

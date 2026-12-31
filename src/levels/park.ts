@@ -6,8 +6,7 @@ import type { Assets } from '../rendering/assets'
 import { paint, paving, pool, sky } from '../rendering/summer'
 const PI = Math.PI
 export class Park {
-  // Keep the four arena umbrellas separately cullable, including their ribs.
-  canopies: { group: T.Group; x: number; z: number; r: number }[] = []
+  canopies: { group: T.Group; x: number; z: number; r: number; underside: number }[] = []
   root = new T.Group()
   clock = { value: 0 }
   moving: ((t: number) => void)[] = []
@@ -112,17 +111,19 @@ export class Park {
       buildRide(b, local, site.kind)
     }
     const umbrella = (x: number, z: number, c = blue, r = 2.27) => {
-      b.post(g, white, x, 1.5, z, 0.058, 3)
       const shade = new T.Group()
       const local = Math.abs(x) < 15 && Math.abs(z) <= 9
       const parent = local ? shade : g
+      const rim = 2.69,
+        thickness = 0.115
+      b.post(parent, white, x, 1.5, z, 0.058, 3)
       if (local) {
         this.root.add(shade)
-        this.canopies.push({ group: shade, x, z, r })
+        this.canopies.push({ group: shade, x, z, r, underside: rim - thickness / 2 })
       }
       const cap = b.mesh(parent, new T.ConeGeometry(r, 0.82, 10), c, x, 3.12, z)
       cap.material.side = T.DoubleSide
-      b.post(parent, navy, x, 2.69, z, r, 0.115)
+      b.post(parent, navy, x, rim, z, r, thickness)
       b.ball(parent, white, x, 3.55, z, 0.109)
       for (let i = 0; i < 10; i++) {
         const a = (i * PI) / 5
@@ -337,18 +338,7 @@ export class Park {
     }
     b.batch(g)
   }
-  update(t: number, panic: number, camera: T.Vector3, hero: T.Vector3) {
-    const dx = camera.x - hero.x,
-      dz = camera.z - hero.z
-    for (const { group, x, z, r } of this.canopies) {
-      const u = T.MathUtils.clamp(
-        ((x - hero.x) * dx + (z - hero.z) * dz) / (dx * dx + dz * dz + 0.00001),
-        0,
-        1,
-      )
-      const near = Math.hypot(x - hero.x - dx * u, z - hero.z - dz * u) < r + 0.65
-      group.visible = !(near && camera.y > 2.18 && Math.abs(1.25 + (camera.y - 1.25) * u - 3.04) < 1.98)
-    }
+  update(t: number, panic: number, camera: T.Vector3) {
     this.clock.value = t
     for (const f of this.moving) f(t)
     this.visitors.forEach(({ obj, x, z }, i) => {

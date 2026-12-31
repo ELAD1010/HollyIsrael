@@ -49,6 +49,7 @@ test('mouse look turns the idle hero and stays in control during strafing and ba
         x: hero.pos.x,
         z: hero.pos.z,
         motion: hero.motion,
+        animation: view.anim.name,
       }
     })
   const before = await read()
@@ -67,9 +68,17 @@ test('mouse look turns the idle hero and stays in control during strafing and ba
   await p.mouse.move(958, 405, { steps: 5 })
   await settleMouse()
   const side = await read()
+  expect(side.animation).toMatch(/^strafeLeft/)
   expect(side.yaw).not.toBeCloseTo(turned.yaw)
   expect(side.model).toBeCloseTo(side.yaw)
   await p.keyboard.up('a')
+  await p.keyboard.down('d')
+  await p.waitForFunction(() => {
+    const g = window.game
+    return g.stage.actors.get(g.s!.hero)?.anim.name.startsWith('strafeRight')
+  })
+  expect((await read()).facing).toBeCloseTo(side.yaw)
+  await p.keyboard.up('d')
   await p.keyboard.down('s')
   await p.waitForFunction(() => window.game.s!.hero.motion === 'back')
   await p.waitForFunction(() => window.game.s!.hero.vel.length() > 4)
@@ -78,6 +87,35 @@ test('mouse look turns the idle hero and stays in control during strafing and ba
   expect(back.facing).toBeCloseTo(back.yaw)
   expect(back.model).toBeCloseTo(back.yaw)
   await p.keyboard.up('s')
+})
+test('parasol stays intact on impact and the camera can look out from under it', async ({ page: p }) => {
+  await click(p, 'start')
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.evaluate(() => {
+    const g = window.game
+    g.s!.freeze = true
+    g.s!.hero.pos.set(-5, 0, 4)
+    g.stage.follow.yaw = 0
+  })
+  await p.keyboard.down('Shift')
+  await p.keyboard.down('w')
+  await p.waitForFunction(() => window.game.s!.hero.pos.z >= 6.42)
+  const intact = () =>
+    p.evaluate(() => {
+      const roofs = window.game.stage.park!.canopies!
+      return roofs.length === 4 && roofs.every(({ group }) => group.visible && group.children.length > 0)
+    })
+  expect(await intact()).toBe(true)
+  await p.keyboard.up('w')
+  await p.keyboard.up('Shift')
+  await p.evaluate(() => {
+    window.game.stage.follow.yaw = Math.PI
+  })
+  await p.waitForFunction(() => window.game.stage.cam.position.z > 9)
+  expect(await intact()).toBe(true)
+  expect(await p.evaluate(() => window.game.stage.cam.position.y)).toBeLessThan(2.63)
 })
 test('RTL menu, settings, controls, location map, all intro shots and results loop', async ({ page: p }) => {
   await expect(p.locator('html')).toHaveAttribute('dir', 'rtl')
@@ -191,8 +229,7 @@ test('skip, real mouse and keyboard, chair throw, defeat, restart and resource c
   expect(
     await p.evaluate(() => {
       const g = window.game
-      const park = g.stage.park as import('../src/levels/park').Park
-      return park.canopies.some((o) => !o.group.visible)
+      return g.stage.park!.canopies!.every((o) => o.group.visible && g.stage.cam.position.y < o.underside)
     }),
   ).toBe(true)
   await p.keyboard.press('g')

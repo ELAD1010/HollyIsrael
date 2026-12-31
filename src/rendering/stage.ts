@@ -28,7 +28,7 @@ const pickupRing = new T.Mesh(
 pickupRing.rotation.x = Math.PI / 2
 const cross = new T.Mesh(new T.BoxGeometry(0.47, 0.15, 0.12), new T.MeshBasicMaterial({ color: 0xffffff }))
 const red = new T.Mesh(new T.BoxGeometry(0.7, 0.67, 0.44), new T.MeshStandardMaterial({ color: 0xeb182b }))
-type Environment = Pick<Park, 'root' | 'level' | 'update'>
+type Environment = Pick<Park, 'root' | 'level' | 'update'> & Partial<Pick<Park, 'canopies'>>
 export const environments: Record<string, new (level: Session['level'], assets: Assets) => Environment> = {
   park: Park,
 }
@@ -155,7 +155,7 @@ export class Stage {
       this.skyLight.intensity = s.level.lighting.sky
       this.scene.add(this.skyLight)
     }
-    this.follow = new Follow(this.cam)
+    this.follow = new Follow(this.cam, this.park.canopies)
   }
   clear() {
     for (const view of this.actors.values()) view.anim.dispose()
@@ -166,7 +166,7 @@ export class Stage {
     this.effects.clear()
   }
   render(s: Session, dt: number, t: number) {
-    this.park!.update(t, s.panic, this.cam.position, s.hero.pos)
+    this.park!.update(t, s.panic, this.cam.position)
     for (const [actor, view] of this.actors)
       if (!s.actors.includes(actor)) {
         view.anim.dispose()
@@ -201,11 +201,12 @@ export class Stage {
         : f.action
           ? f.phase
           : undefined
+      const lateral = f.hero && f.alive && !f.action && f.pos.y === 0 ? f.lateral : 0
       const duration =
-        id === 'strafe' || id === 'back'
-          ? T.MathUtils.clamp(3.25 / f.vel.length(), 0.42, 0.86)
-          : clipSeconds[id] ?? 1
-      anim.play(id, dt, duration, phase)
+        lateral || id === 'back'
+          ? T.MathUtils.clamp((lateral ? 1.85 : 3.25) / f.vel.length(), lateral ? 0.27 : 0.42, 0.86)
+          : (clipSeconds[id] ?? 1)
+      anim.play(id, dt, duration, phase, lateral, f.longitudinal)
       if (dt && f.alive && f.vel.lengthSq() > 15 && Math.random() < dt * 9) this.effects.emit('dust', f.pos)
     }
     for (const o of s.props) {

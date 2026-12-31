@@ -149,6 +149,8 @@ export class Combat {
     if (this.chainTime <= 0) this.chain = 0
     const forward = +keys.held('forward') - +keys.held('back')
     const right = +keys.held('right') - +keys.held('left')
+    p.lateral = right
+    p.longitudinal = forward
     const move = dir(yaw)
       .multiplyScalar(forward)
       .addScaledVector(dir(yaw - Math.PI / 2), right)

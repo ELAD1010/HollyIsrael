@@ -2,7 +2,8 @@ import { MathUtils as M, PerspectiveCamera, Vector3 as V } from 'three'
 import { dir, Fighter, heading } from '../combat/fighter'
 import type { Input } from '../core/input'
 import { save } from '../core/save'
-import type { Physics } from '../physics/world'
+import { segment, type Physics } from '../physics/world'
+type Canopy = { x: number; z: number; r: number; underside: number }
 const up = new V(0, 1, 0)
 const neutralPitch = 0.32
 export class Follow {
@@ -16,7 +17,46 @@ export class Follow {
   focus = new V()
   lock?: Fighter
   free = false
-  constructor(public cam: PerspectiveCamera) {}
+  constructor(
+    public cam: PerspectiveCamera,
+    readonly canopies: readonly Canopy[] = [],
+  ) {}
+  private clearance(eye: V, ease = false) {
+    const dx = eye.x - this.focus.x,
+      dz = eye.z - this.focus.z
+    const length = Math.max(0.001, Math.hypot(dx, dz))
+    for (const { x, z, r, underside } of this.canopies) {
+      // Find the last point along the sightline still below the roof. The
+      // camera can stay higher when only the player's end is in the shade.
+      const x0 = x - this.focus.x,
+        z0 = z - this.focus.z
+      const along = (x0 * dx + z0 * dz) / length
+      const across = Math.abs(x0 * dz - z0 * dx) / length
+      const radius = r + (ease ? 1.15 : 0.15)
+      if (across >= radius) continue
+      const half = Math.sqrt(radius * radius - across * across)
+      if (along - half > length || along + half <= 0) continue
+      const fraction = Math.min(1, (along + half) / length)
+      const maxY = this.focus.y + (underside - 0.25 - this.focus.y) / fraction
+      // Start lowering the camera before the edge of the canopy reaches it.
+      const nearest = Math.hypot(across, along - M.clamp(along, 0, length))
+      const weight = ease ? 1 - M.smoothstep(nearest, r + 0.25, radius) : 1
+      eye.y = M.lerp(eye.y, Math.min(eye.y, maxY), weight)
+    }
+  }
+  private cameraCast(world: Physics, eye: V, margin: number) {
+    let cut = 1
+    for (const solid of world.solids) {
+      // A slender pole should not force the overhead wall pivot. Only pull
+      // the lens in when it would actually come up against the pole.
+      if (solid[2] < 0.5 && this.canopies.some((c) => c.x === solid[0] && c.z === solid[1])) {
+        const gap = Math.hypot(eye.x - solid[0], eye.z - solid[1])
+        if (gap > 0.55) continue
+        cut = Math.min(cut, M.lerp(segment(this.focus, eye, solid, 0.08), 1, M.smoothstep(gap, 0.25, 0.55)))
+      } else cut = Math.min(cut, segment(this.focus, eye, solid, margin))
+    }
+    return cut
+  }
   update(dt: number, p: Fighter, enemies: Fighter[], input: Input, world: Physics, snap = false) {
     const k = 0.0025 * save.settings.sensitivity
     if (input.pressed('lock'))
@@ -52,7 +92,10 @@ export class Follow {
     }
     // Orbit immediately on mouse input while keeping damping for travel and zoom.
     if (this.yaw !== previousYaw && !snap)
-      cam.position.sub(this.focus).applyAxisAngle(up, this.yaw - previousYaw).add(this.focus)
+      cam.position
+        .sub(this.focus)
+        .applyAxisAngle(up, this.yaw - previousYaw)
+        .add(this.focus)
     const busy = enemies.filter((e) => e.alive && e.pos.distanceToSquared(p.pos) < 20).length
     const d = this.distance + Math.min(1.6, busy * 0.42)
     const target = p.pos.clone().setY(1.22 + p.pos.y * 0.53)
@@ -61,16 +104,17 @@ export class Follow {
     const eye = this.focus.clone().addScaledVector(f, -d * Math.cos(pitch))
     eye.y += d * Math.sin(pitch)
     eye.y = Math.max(0.48, eye.y)
-    let cut = world.cast(this.focus, eye, 0.27)
+    this.clearance(eye, true)
+    let cut = this.cameraCast(world, eye, 0.27)
     if (cut * d < 1.65) {
       // Pivot up beside a wall rather than moving the near plane through the head.
       eye.lerp(this.focus, 1 - Math.max(0.005, cut - 0.04))
       eye.y = this.focus.y + 3.24
-      cut = world.cast(this.focus, eye, 0.135)
+      cut = this.cameraCast(world, eye, 0.135)
     }
     eye.lerp(this.focus, cut === 1 ? 0 : 1 - Math.max(0.05, cut - 0.02))
     cam.position.lerp(eye, snap || cut < 1 ? 1 : 1 - Math.exp(-dt * 23))
-    const clip = world.cast(this.focus, cam.position, 0.2)
+    const clip = this.cameraCast(world, cam.position, 0.2)
     if (clip < 1) cam.position.lerp(this.focus, Math.min(1, 1 - clip + 0.01))
     if (this.focus.distanceToSquared(cam.position) < 2.22) {
       cam.position.copy(this.focus)
@@ -79,8 +123,10 @@ export class Follow {
     }
     this.shake = Math.max(0, this.shake - dt * 0.68)
     if (this.shake) cam.position.addScaledVector(new V().randomDirection(), this.shake)
+    this.clearance(cam.position)
     cam.lookAt(this.focus)
-    const sprinting = p.motion === 'sprint' ||
+    const sprinting =
+      p.motion === 'sprint' ||
       ((p.motion === 'strafe' || p.motion === 'back') && p.vel.lengthSq() > p.speed ** 2 + 1)
     cam.fov = M.damp(cam.fov, sprinting ? 71 : busy ? 65 : 60, 7, snap ? 2 : dt)
     cam.updateProjectionMatrix()

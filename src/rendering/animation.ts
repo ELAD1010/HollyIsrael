@@ -47,7 +47,6 @@ function pose(id: string, u: number) {
     case 'walk':
     case 'run':
     case 'back':
-    case 'strafe':
     case 'sprint':
     case 'hold':
     case 'carry': {
@@ -59,8 +58,8 @@ function pose(id: string, u: number) {
         hips: [0, a * f * 0.17],
         chest: [lean, -a * f * 0.34],
         head: [-lean + 0.04, a * f * 0.2],
-        thighL: [a * f - 0.19, 0, id === 'strafe' ? a * 0.28 : 0],
-        thighR: [-a * f - 0.19, 0, id === 'strafe' ? -a * 0.28 : 0],
+        thighL: [a * f - 0.19],
+        thighR: [-a * f - 0.19],
         shinL: [0.19 + Math.max(0, b) * Math.abs(f)],
         shinR: [0.19 + Math.max(0, -b) * Math.abs(f)],
         armL: [-a * f + 0.13, 0, -0.16],
@@ -231,11 +230,67 @@ function pose(id: string, u: number) {
   }
   return { p, dy }
 }
+// Bake ankle paths into the joint tracks. During contact the foot moves back
+// relative to the hips. On the return it lifts, clearing the other shoe.
+function sideStep(u: number, lateral: number, forward: number, upper: string) {
+  const direction = -lateral // the rig faces +Z, so local +X is the player's left
+  const { p } = pose(upper === 'carry' ? 'hold' : upper, u)
+  const cycle = u * Math.PI * 2
+  const dy = -0.145 - 0.038 * Math.sin(2 * cycle)
+  const dx = direction * 0.042 * Math.sin(cycle)
+  const diagonal = forward ? Math.SQRT1_2 : 1
+  const thigh = joints.thighL[2] - joints.shinL[2]
+  const shin = joints.shinL[2] - joints.footL[2]
+  for (const side of [-1, 1]) {
+    const key = side < 0 ? 'L' : 'R'
+    const lead = side === direction
+    const phase = (u + (lead ? 0 : 0.5)) % 1
+    const swing = Math.max(0, (phase - 0.25) / 0.75)
+    const lift = Math.sin(Math.PI * swing)
+    const stride = phase < 0.25 ? 0.21 - 1.68 * phase : -0.21 * Math.cos(Math.PI * swing)
+    const x = side * 0.155 + direction * stride * diagonal - dx
+    const z = (lead ? 0.105 : -0.105) + forward * diagonal * stride
+    const drop = thigh + shin + dy - lift * (lead ? 0.17 : 0.21)
+    // Solve the two-link leg and counter-rotate the ankle to plant a flat sole.
+    const knee = Math.acos(
+      T.MathUtils.clamp(
+        (x * x + drop * drop + z * z - thigh * thigh - shin * shin) / (2 * thigh * shin),
+        -1,
+        1,
+      ),
+    )
+    const length = thigh + shin * Math.cos(knee)
+    const roll = Math.asin(T.MathUtils.clamp(x / length, -1, 1))
+    const pitch = -Math.atan2(z, drop) - Math.atan2(shin * Math.sin(knee), length * Math.cos(roll))
+    p['thigh' + key] = [pitch, 0, roll]
+    p['shin' + key] = [knee]
+    const ankle = new T.Quaternion()
+      .setFromEuler(new T.Euler(pitch, 0, roll, 'YXZ'))
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(knee, 0, 0)))
+      .invert()
+      .multiply(new T.Quaternion().setFromEuler(new T.Euler(0.26 * lift, side * 0.17, 0)))
+    const foot = new T.Euler().setFromQuaternion(ankle, 'YXZ')
+    p['foot' + key] = [foot.x, foot.y, foot.z]
+  }
+  const sway = Math.sin(cycle)
+  if (upper === 'guard') {
+    p.chest = [0.16, direction * (0.21 + 0.12 * sway), -direction * (0.18 + 0.06 * sway)]
+    p.head = [-0.13, -p.chest[1], -p.chest[2] * 0.8]
+    p.armL = [-0.48 + direction * 0.26 * sway, 0, -0.36]
+    p.armR = [-0.48 - direction * 0.26 * sway, 0, 0.36]
+    p.foreL = [-1.37, 0.32]
+    p.foreR = [-1.37, -0.32]
+  }
+  return { p, dy, dx }
+}
 const clips = new Map<string, T.AnimationClip>()
-export function clip(id: string) {
-  if (!clips.has(id)) {
-    const times = Array.from({ length: 21 }, (_, i) => i / 20),
-      poses = times.map((t) => pose(id, t)),
+export function clip(id: string, lateral = 0, forward = 0) {
+  const upper = ['carry', 'block', 'spray'].includes(id) ? id : 'guard'
+  const name = lateral ? `strafe${lateral < 0 ? 'Left' : 'Right'}:${forward}:${upper}` : id
+  if (!clips.has(name)) {
+    const frames = lateral ? 40 : 20
+    const times = Array.from({ length: frames + 1 }, (_, i) => i / frames),
+      poses = times.map((t) => (lateral ? sideStep(t, lateral, forward, upper) : { ...pose(id, t), dx: 0 })),
       tracks: T.KeyframeTrack[] = []
     for (const name of names)
       tracks.push(
@@ -252,12 +307,12 @@ export function clip(id: string) {
       new T.VectorKeyframeTrack(
         'hips.position',
         times,
-        poses.flatMap(({ dy }) => [0, 0.91 + dy, 0]),
+        poses.flatMap(({ dy, dx }) => [dx, 0.91 + dy, 0]),
       ),
     )
-    clips.set(id, new T.AnimationClip(id, 1, tracks))
+    clips.set(name, new T.AnimationClip(name, 1, tracks))
   }
-  return clips.get(id)!
+  return clips.get(name)!
 }
 export class Animator {
   mixer: T.AnimationMixer
@@ -266,11 +321,13 @@ export class Animator {
   constructor(public mesh: T.SkinnedMesh) {
     this.mixer = new T.AnimationMixer(mesh)
   }
-  play(id: string, dt: number, duration = 1, phase?: number) {
-    if (id !== this.name) {
-      const next = this.mixer.clipAction(clip(id)).reset().play()
+  play(id: string, dt: number, duration = 1, phase?: number, lateral = 0, forward = 0) {
+    const sequence = clip(id, lateral, forward)
+    if (sequence.name !== this.name) {
+      const next = this.mixer.clipAction(sequence).reset().play()
+      if (this.current && lateral && this.name.startsWith('strafe')) next.time = this.current.time
       if (this.current) next.crossFadeFrom(this.current, 0.075, false)
-      this.name = id
+      this.name = sequence.name
       this.current = next
     }
     this.current!.paused = phase !== undefined
