@@ -117,6 +117,12 @@ export class Assets {
       }
       ;(bones[parent] || rig).add(bone)
     }
+    // The mixer owns head.quaternion. Apply vertical look on its own neck pivot.
+    const neck = new T.Group()
+    neck.position.copy(bones.head.position)
+    bones.chest.add(neck)
+    neck.add(bones.head)
+    bones.head.position.setScalar(0)
     rig.bind(new T.Skeleton(Object.values(bones)))
     rig.castShadow = true
     rig.frustumCulled = false
@@ -125,6 +131,6 @@ export class Assets {
     can.position.set(0, -0.04, 0.066)
     can.visible = false
     bones.handR.add(can)
-    return { rig, bones, can, anim: new Animator(rig) }
+    return { rig, bones, neck, can, anim: new Animator(rig) }
   }
 }

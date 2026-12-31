@@ -137,18 +137,23 @@ export class Combat {
   }
   control(keys: Controls, yaw: number, dt: number, lock?: Fighter) {
     const p = this.hero
+    // Use the same facing for the model, the guard and every active hit frame.
+    // Only an explicit target lock can override mouse look.
+    const target = lock?.alive ? lock : undefined
+    p.yaw = target ? heading(p.pos, target.pos) : yaw
     this.stats.time += dt
     this.window -= dt
     this.chainTime -= dt
     this.expires -= dt
     if (this.window <= 0) this.combo = 0
     if (this.chainTime <= 0) this.chain = 0
+    const forward = +keys.held('forward') - +keys.held('back')
+    const right = +keys.held('right') - +keys.held('left')
     const move = dir(yaw)
-      .multiplyScalar(+keys.held('forward') - +keys.held('back'))
-      .addScaledVector(dir(yaw - Math.PI / 2), +keys.held('right') - +keys.held('left'))
+      .multiplyScalar(forward)
+      .addScaledVector(dir(yaw - Math.PI / 2), right)
       .normalize()
-    const moving = move.lengthSq() > 0.1,
-      headingMove = moving ? Math.atan2(move.x, move.z) : yaw
+    const moving = forward !== 0 || right !== 0
     const firing = keys.held('spray') || (p.slot === 2 && keys.held('light'))
     for (const k of ['light', 'heavy', 'kick', 'throw', 'use'] as const)
       if (keys.pressed(k)) {
@@ -165,11 +170,17 @@ export class Combat {
     const cancel = !!p.attack && p.age > p.attack.windup + p.attack.active
     if (keys.pressed('dodge') && (!p.action || cancel) && p.spend(18)) {
       p.act('dodge', 0.43)
-      p.vel.copy(dir(moving ? headingMove : yaw + Math.PI)).multiplyScalar(9)
+      p.vel.copy(moving ? move : dir(yaw + Math.PI)).multiplyScalar(9)
       this.fx('dodge', p.pos)
       this.buffer = ''
     }
     if (p.action) {
+      if (p.action === 'throw' && p.held) {
+        // Track mouse turns through the windup. Use a nearby target only for range.
+        const enemy = target || this.target(p.yaw, 17, 10)
+        const range = enemy ? p.pos.distanceTo(enemy.pos) : 13
+        p.aim.copy(p.pos).addScaledVector(dir(p.yaw), range)
+      }
       if (p.action !== 'dodge') p.vel.copy(move).multiplyScalar(p.attack ? 1.14 : 0)
       return
     }
@@ -180,27 +191,17 @@ export class Combat {
       this.fx('equip', p.pos)
       return
     }
-    const target = lock?.alive ? lock : undefined
     p.block = keys.held('block') && !p.held && p.stamina > 0
     const sprint = moving && keys.held('sprint') && !p.block && !firing && !p.held && p.stamina > 2
     if (sprint) p.spend(11 * dt)
     const speed = p.block ? 2 : firing ? 2.5 : p.held ? 3.84 : sprint ? 8.6 : p.speed
     p.vel.lerp(move.clone().multiplyScalar(speed), 1 - Math.exp(-dt * 26))
-    p.motion = p.block
-      ? 'block'
-      : p.held
-        ? 'carry'
-        : moving
-          ? sprint
-            ? 'sprint'
-            : target && keys.held('back')
-              ? 'back'
-              : target && !keys.held('forward')
-                ? 'strafe'
-                : 'run'
-          : 'guard'
-    if (target || moving || firing || p.block)
-      p.face(target ? heading(p.pos, target.pos) : firing || p.block ? yaw : headingMove, 0.34)
+    if (p.block) p.motion = 'block'
+    else if (p.held) p.motion = 'carry'
+    else if (!moving) p.motion = 'guard'
+    else if (forward < 0) p.motion = 'back'
+    else if (forward === 0) p.motion = 'strafe'
+    else p.motion = sprint ? 'sprint' : 'run'
     if (keys.pressed('jump') && p.pos.y <= 0 && p.spend(8)) {
       p.vertical = 6.52
       this.fx('dodge', p.pos)
@@ -220,7 +221,6 @@ export class Combat {
         p.held.release()
         p.slot = 1
       } else if (this.near?.reserve(p)) {
-        p.face(heading(p.pos, this.near.pos))
         p.act('pickup', 0.4)
         p.vel.setScalar(0)
       }
@@ -228,15 +228,10 @@ export class Combat {
     }
     if (p.held) {
       if (k === 'light' || k === 'heavy') {
-        const enemy = target || this.target(headingMove, 3.42)
-        p.face(enemy ? heading(p.pos, enemy.pos) : headingMove)
         if (p.swing(attacks.swing)) this.fx('whoosh', p.pos)
         return
       }
       if (k !== 'throw' || !p.spend(p.held.weapon.spec.attack.cost)) return
-      const enemy = target || this.target(yaw, 17, 90)
-      p.aim.copy(enemy ? enemy.pos : p.pos.clone().addScaledVector(dir(yaw), 13))
-      p.face(heading(p.pos, p.aim))
       p.act('throw', 0.54)
       return
     }
@@ -251,11 +246,8 @@ export class Combat {
       this.fx('tired', p.pos)
       return
     }
-    const face = moving ? headingMove : yaw
-    const enemy =
-      target || this.target(face, a.range + 0.85, 210) || (!moving ? this.target(face, 1.82, 360) : undefined)
-    p.face(enemy ? heading(p.pos, enemy.pos) : face)
-    p.force.addScaledVector(dir(p.yaw), enemy && p.pos.distanceTo(enemy.pos) < 1.26 ? 0.5 : 3.5)
+    const close = this.target(p.yaw, 1.26, a.arc)
+    p.force.addScaledVector(dir(p.yaw), close ? 0.5 : 3.5)
     this.chain = k === 'light' ? (this.chain + 1) % 3 : 0
     this.chainTime = 0.98
     this.fx('whoosh', p.pos)

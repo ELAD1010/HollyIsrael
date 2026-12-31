@@ -3,9 +3,14 @@ import { dir, Fighter, heading } from '../combat/fighter'
 import type { Input } from '../core/input'
 import { save } from '../core/save'
 import type { Physics } from '../physics/world'
+const up = new V(0, 1, 0)
+const neutralPitch = 0.32
 export class Follow {
   yaw = Math.PI
-  pitch = 0.32
+  pitch = neutralPitch
+  get lookPitch() {
+    return M.clamp(this.pitch - neutralPitch, -0.38, 0.55)
+  }
   distance = save.settings.distance
   shake = 0
   focus = new V()
@@ -21,6 +26,7 @@ export class Follow {
             .filter((e) => e.alive)
             .sort((a, b) => p.pos.distanceToSquared(a.pos) - p.pos.distanceToSquared(b.pos))[0]
     if (this.lock && (!this.lock.alive || this.lock.pos.distanceTo(p.pos) > 20)) this.lock = undefined
+    const previousYaw = this.yaw
     this.yaw -= input.dx * k
     this.pitch = M.clamp(this.pitch + input.dy * k, -0.09, 1.03)
     if (this.lock) {
@@ -44,6 +50,9 @@ export class Follow {
       )
       return
     }
+    // Orbit immediately on mouse input while keeping damping for travel and zoom.
+    if (this.yaw !== previousYaw && !snap)
+      cam.position.sub(this.focus).applyAxisAngle(up, this.yaw - previousYaw).add(this.focus)
     const busy = enemies.filter((e) => e.alive && e.pos.distanceToSquared(p.pos) < 20).length
     const d = this.distance + Math.min(1.6, busy * 0.42)
     const target = p.pos.clone().setY(1.22 + p.pos.y * 0.53)
@@ -71,7 +80,9 @@ export class Follow {
     this.shake = Math.max(0, this.shake - dt * 0.68)
     if (this.shake) cam.position.addScaledVector(new V().randomDirection(), this.shake)
     cam.lookAt(this.focus)
-    cam.fov = M.damp(cam.fov, p.motion === 'sprint' ? 71 : busy ? 65 : 60, 7, snap ? 2 : dt)
+    const sprinting = p.motion === 'sprint' ||
+      ((p.motion === 'strafe' || p.motion === 'back') && p.vel.lengthSq() > p.speed ** 2 + 1)
+    cam.fov = M.damp(cam.fov, sprinting ? 71 : busy ? 65 : 60, 7, snap ? 2 : dt)
     cam.updateProjectionMatrix()
   }
 }

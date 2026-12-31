@@ -8,6 +8,7 @@ import { save } from '../core/save'
 import type { Session } from '../levels/session'
 import type { Fighter } from '../combat/fighter'
 import type { Prop } from '../physics/props'
+const clipSeconds: Record<string, number> = { sprint: 0.42, run: 0.56, walk: 0.86, guard: 1.65 }
 const shadowMap = paint(64, 64, (c) => {
   const r = c.createRadialGradient(32, 32, 0, 32, 32, 32)
   r.addColorStop(0, '#1b10259e')
@@ -185,6 +186,7 @@ export class Stage {
       if (!rig.visible) continue
       rig.position.copy(f.pos)
       rig.rotation.y = f.yaw
+      if (f.hero && !this.follow.free) view.neck.rotation.x = f.alive && !s.outro ? this.follow.lookPitch : 0
       rig.scale.setScalar(f.scale)
       rig.scale.x *= f.role === 'heavy' ? 1.34 : f.look === 2 ? 0.89 : 1
       const sh = rig.children.at(-1)!
@@ -199,12 +201,11 @@ export class Stage {
         : f.action
           ? f.phase
           : undefined
-      anim.play(
-        id,
-        dt,
-        id === 'sprint' ? 0.42 : id === 'run' ? 0.56 : id === 'walk' ? 0.86 : id === 'guard' ? 1.65 : 1,
-        phase,
-      )
+      const duration =
+        id === 'strafe' || id === 'back'
+          ? T.MathUtils.clamp(3.25 / f.vel.length(), 0.42, 0.86)
+          : clipSeconds[id] ?? 1
+      anim.play(id, dt, duration, phase)
       if (dt && f.alive && f.vel.lengthSq() > 15 && Math.random() < dt * 9) this.effects.emit('dust', f.pos)
     }
     for (const o of s.props) {

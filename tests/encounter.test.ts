@@ -22,6 +22,53 @@ function run(n: number, ...actions: Action[]) {
   for (let i = 0; i < n; i++)
     s.step(STEP, { held: (k) => actions.includes(k), pressed: (k) => !i && actions.includes(k) }, Math.PI)
 }
+test('free aim is independent of movement, even diagonally and during a dodge', () => {
+  const p = s.hero
+  for (const [key, offset] of [
+    ['forward', 0],
+    ['back', Math.PI],
+    ['left', Math.PI / 2],
+    ['right', -Math.PI / 2],
+  ] as const) {
+    p.vel.setScalar(0)
+    s.combat.control({ held: (k) => k === key, pressed: () => false }, 0.74, STEP)
+    expect(p.yaw).toBe(0.74)
+    expect(
+      p.vel
+        .clone()
+        .normalize()
+        .dot(dir(0.74 + offset)),
+    ).toBeCloseTo(1)
+  }
+  run(1, 'back', 'right', 'dodge')
+  expect(p.yaw).toBe(Math.PI)
+  expect(p.vel.x).toBeGreaterThan(0)
+  expect(p.vel.z).toBeGreaterThan(0)
+  s.combat.control({ held: () => false, pressed: () => false }, -0.6, STEP)
+  expect(p.yaw).toBe(-0.6)
+})
+test('a sidestepping punch hits ahead without turning toward a nearby opponent behind', () => {
+  s.freeze = true
+  const [front, behind] = s.enemies
+  front.pos.copy(s.hero.pos).z -= 1.7
+  behind.pos.copy(s.hero.pos).z += 1.1
+  run(12, 'right', 'light')
+  expect(s.hero.yaw).toBe(Math.PI)
+  expect(front.hp).toBe(front.max - attacks.left.damage)
+  expect(behind.hp).toBe(behind.max)
+})
+test('turning mid-throw sends the chair along the final mouse heading', () => {
+  s.freeze = true
+  const chair = s.props[0]
+  chair.pos.copy(s.hero.pos)
+  chair.reserve(s.hero)
+  chair.attach(s.hero)
+  run(4, 'throw')
+  for (let i = 0; i < 16; i++) s.step(STEP, { held: () => false, pressed: () => false }, Math.PI / 2)
+  expect(chair.source).toBe(s.hero)
+  expect(chair.body.linvel().x).toBeGreaterThan(0)
+  expect(chair.body.linvel().z).toBeCloseTo(0)
+})
 test('directional attack respects valid active frames and hits each target once', () => {
   const p = s.hero,
     a = attacks.left

@@ -19,7 +19,8 @@ Open the URL printed by Vite. Choose **התחלת משחק** or open **בחיר�
 
 |Input|Action|
 |---|---|
-|W A S D, mouse, wheel|Move relative to the camera, look, zoom|
+|Mouse, wheel|Turn the hero and camera together, look up or down, zoom with the wheel|
+|W, S, A, D|Move forward, backpedal or strafe left and right while maintaining aim|
 |Left Shift, Space|Sprint, jump|
 |Left click|Chain up to three punches, swing a carried object or use selected spray|
 |Right click, F|Heavy attack, kick|
@@ -27,7 +28,7 @@ Open the URL printed by Vite. Choose **התחלת משחק** or open **בחיר�
 |E, G|Pick up or set down a nearby item, throw it toward a target|
 |Hold R|Spray a short cone in front of the hero|
 |1, 2, 3|Fists, pepper spray, held item|
-|Tab, Esc|Toggle nearest-target lock, pause|
+|Tab, Esc|Toggle between free aim and facing a locked enemy, pause|
 |F3|Developer panel in the Vite dev build|
 
 A warning marks a throw windup. Move sideways once a thrower has aimed. Spray several opponents together and follow up before they recover. Stand near a chair and use E before a thrower claims it. A held prop can break. Each wave ends after all attackers are knocked out. Collect the red kit and orange can during the six-second break. Pressing continue after the last available stage returns to the menu.

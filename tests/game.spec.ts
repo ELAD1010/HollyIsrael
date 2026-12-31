@@ -21,6 +21,64 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(() => window.game.ready.then(() => true))
 })
 test.afterEach(() => expect(errors).toEqual([]))
+test('mouse look turns the idle hero and stays in control during strafing and backpedaling', async ({
+  page: p,
+}) => {
+  await click(p, 'start')
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.evaluate(() => {
+    window.game.s!.freeze = true
+  })
+  // Mouse deltas are accumulated between the renderer and the 60 Hz simulation.
+  const settleMouse = async () => {
+    const time = await p.evaluate(() => window.game.s!.stats.time)
+    await p.waitForFunction((t) => window.game.s!.stats.time >= t + 0.05 && !window.game.input.dx, time)
+  }
+  const read = () =>
+    p.evaluate(() => {
+      const g = window.game,
+        hero = g.s!.hero,
+        view = g.stage.actors.get(hero)!
+      return {
+        yaw: g.stage.follow.yaw,
+        facing: hero.yaw,
+        model: view.rig.rotation.y,
+        tilt: view.neck.rotation.x,
+        x: hero.pos.x,
+        z: hero.pos.z,
+        motion: hero.motion,
+      }
+    })
+  const before = await read()
+  await p.mouse.move(720, 405)
+  await p.mouse.move(872, 495, { steps: 5 })
+  await settleMouse()
+  const turned = await read()
+  expect(turned.yaw).not.toBeCloseTo(before.yaw)
+  expect(turned.facing).toBeCloseTo(turned.yaw)
+  expect(turned.model).toBeCloseTo(turned.yaw)
+  expect(turned.tilt).not.toBeCloseTo(before.tilt)
+  expect(turned.x).toBeCloseTo(before.x)
+  expect(turned.z).toBeCloseTo(before.z)
+  await p.keyboard.down('a')
+  await p.waitForFunction(() => window.game.s!.hero.motion === 'strafe')
+  await p.mouse.move(958, 405, { steps: 5 })
+  await settleMouse()
+  const side = await read()
+  expect(side.yaw).not.toBeCloseTo(turned.yaw)
+  expect(side.model).toBeCloseTo(side.yaw)
+  await p.keyboard.up('a')
+  await p.keyboard.down('s')
+  await p.waitForFunction(() => window.game.s!.hero.motion === 'back')
+  await p.waitForFunction(() => window.game.s!.hero.vel.length() > 4)
+  const back = await read()
+  expect(back.yaw).toBeCloseTo(side.yaw)
+  expect(back.facing).toBeCloseTo(back.yaw)
+  expect(back.model).toBeCloseTo(back.yaw)
+  await p.keyboard.up('s')
+})
 test('RTL menu, settings, controls, location map, all intro shots and results loop', async ({ page: p }) => {
   await expect(p.locator('html')).toHaveAttribute('dir', 'rtl')
   await p.waitForTimeout(500)
@@ -250,4 +308,3 @@ test('development overlay opens and closes with F3', async ({ page: p }) => {
   await p.keyboard.press('F3')
   await expect(p.getByRole('button', { name: /כלי פיתוח/ })).toBeHidden()
 })
-
