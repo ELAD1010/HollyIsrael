@@ -1,0 +1,230 @@
+import {
+  Play,
+  Map,
+  Settings,
+  Keyboard,
+  Info,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  MapPin,
+  ArrowRight,
+  RotateCcw,
+  House,
+  Pause,
+  Heart,
+  Zap,
+  LockKeyhole,
+  Star,
+  Shield,
+  Target,
+  Flame,
+  Clock,
+  ChevronLeft,
+  Trophy,
+  TriangleAlert,
+  Wind,
+  HandFist,
+} from 'lucide'
+import { bindings, keyLabel, type Action } from '../core/input'
+import { save } from '../core/save'
+import type { LevelDefinition } from '../levels/definition'
+import type { Session } from '../levels/session'
+const icons = {
+  Play,
+  Map,
+  Settings,
+  Keyboard,
+  Info,
+  Volume2,
+  VolumeX,
+  Maximize,
+  Minimize,
+  MapPin,
+  ArrowRight,
+  RotateCcw,
+  House,
+  Pause,
+  Heart,
+  Zap,
+  LockKeyhole,
+  Star,
+  Shield,
+  Target,
+  Flame,
+  Clock,
+  ChevronLeft,
+  Trophy,
+  TriangleAlert,
+  Wind,
+  HandFist,
+}
+type Icon = keyof typeof icons
+export const icon = (k: Icon) =>
+  `<svg viewBox="0 0 24 24" fill="${['Play', 'Heart', 'Zap', 'Star'].includes(k) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[
+    k
+  ]
+    .map(
+      ([tag, attrs]) =>
+        '<' +
+        tag +
+        ' ' +
+        Object.entries(attrs)
+          .map(([n, v]) => n + '="' + v + '"')
+          .join(' ') +
+        '/>',
+    )
+    .join('')}</svg>`
+export const ui = document.querySelector<HTMLElement>('#ui')!
+export const seconds = (t: number) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+function button(id: string, title: string, k: Icon, main = false) {
+  return `<button class="choice ${main ? 'primary' : ''}" data-do="${id}"><b>${icon(k)}<span>${title}</span></b></button>`
+}
+export function utilities() {
+  const el = document.querySelector('#utils')
+  if (el)
+    el.innerHTML = `<button class="square" data-do="sound" title="${save.settings.muted ? 'הפעלת שמע' : 'השתקה'}">${icon(save.settings.muted ? 'VolumeX' : 'Volume2')}</button><button class="square" data-do="full" title="מסך מלא">${icon(document.fullscreenElement ? 'Minimize' : 'Maximize')}</button>`
+}
+const logo = `<div class="logo" role="img" aria-label="עושים פה סדר">
+<svg viewBox="0 0 540 307" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff369"/><stop offset=".53" stop-color="#ffda00"/><stop offset="1" stop-color="#ff9600"/></linearGradient>
+<linearGradient id="ice" x2="0" y2="1"><stop offset=".52" stop-color="white"/><stop offset="1" stop-color="#c6ebff"/></linearGradient>
+<g id="letters" text-anchor="middle" direction="rtl" font-weight="900"><text x="276" y="109" font-size="106" textLength="422" lengthAdjust="spacingAndGlyphs">עושים פה</text><text x="266" y="248" font-size="220" textLength="392" lengthAdjust="spacingAndGlyphs">סדר</text></g>
+</defs>
+<g transform="translate(37 0) skewX(-8)" stroke-linejoin="round">
+<path fill="#fc4427" stroke="#081e41" stroke-width="9" d="M10 271 Q261 231 516 261 L449 272 L483 279 Q235 264 77 294 L104 279Z"/>
+<use href="#letters" stroke="#061e40" stroke-width="26" fill="#061e40" y="10"/>
+<use href="#letters" stroke="#061e40" stroke-width="23" fill="#061e40"/>
+<use href="#letters" stroke="#15427a" stroke-width="5" fill="#15427a" y="7"/>
+<g text-anchor="middle" direction="rtl" font-weight="900" paint-order="stroke" stroke-width="3">
+<text x="276" y="109" font-size="106" textLength="422" lengthAdjust="spacingAndGlyphs" stroke="white" fill="url(#ice)">עושים פה</text>
+<text x="266" y="248" font-size="220" textLength="392" lengthAdjust="spacingAndGlyphs" stroke="#ffdc23" fill="url(#gold)">סדר</text></g>
+<g fill="#ffdb18" stroke="#081e41" stroke-width="6"><path d="M48 89 4 60 19 47Z M50 65 30 21 50 17Z M473 136 527 109 526 128Z M475 148 518 151 508 170Z"/></g></g></svg></div>`
+export function home() {
+  ui.className = 'home'
+  ui.innerHTML = `<div id="utils"></div><section class="rack">${logo}<nav>
+ ${button('start', 'התחלת משחק', 'Play', true)}
+ ${button('levels', 'בחירת שלב', 'Map')}
+ ${button('settings', 'הגדרות', 'Settings')}
+ ${button('keys', 'מקשים', 'Keyboard')}
+ ${button('about', 'אודות', 'Info')}</nav></section>
+ <div class="place">${icon('MapPin')} ימית 2000, חולון</div>`
+  utilities()
+}
+const back = `<button data-do="back" class="back">${icon('ArrowRight')} חזרה</button>`
+function panel(title: string, body: string, cls = '', close = true) {
+  ui.className = 'shade'
+  ui.innerHTML = `<section class="panel ${cls}">${close ? back : ''}<h1>${title}</h1>${body}</section>`
+}
+export function pause() {
+  panel(
+    'הפסקת מים',
+    `<nav>${button('resume', 'המשך', 'Play', true)}${button('restart', 'התחלה מחדש', 'RotateCcw')}${button('settings', 'הגדרות', 'Settings')}${button('keys', 'מקשים', 'Keyboard')}${button('home', 'חזרה לתפריט הראשי', 'House')}</nav>`,
+    'small',
+    false,
+  )
+}
+export function settings() {
+  const options = ['נמוכה', 'בינונית', 'גבוהה', 'מרבית']
+  const fields = {
+    sensitivity: ['רגישות עכבר', 0.25, 2.5, 0.05],
+    distance: ['מרחק מצלמה', 3, 10, 0.1],
+    music: ['מוזיקה', 0, 100, 1],
+    effects: ['אפקטים', 0, 100, 1],
+    ambience: ['צלילי סביבה', 0, 100, 1],
+    voices: ['קולות דמויות', 0, 100, 1],
+  } as const
+  panel(
+    'הגדרות',
+    `<div class="rows"><label>איכות גרפיקה<select data-set="quality">${options.map((s, i) => '<option ' + (save.settings.quality === i ? 'selected' : '') + ' value="' + i + '">' + s + '</option>').join('')}</select></label>${(
+      Object.keys(fields) as (keyof typeof fields)[]
+    )
+      .map((k) => {
+        const [name, min, max, step] = fields[k]
+        return (
+          '<label>' +
+          name +
+          '<input type="range" data-set="' +
+          k +
+          '" min="' +
+          min +
+          '" max="' +
+          max +
+          '" step="' +
+          step +
+          '" value="' +
+          save.settings[k] +
+          '"><output>' +
+          save.settings[k] +
+          '</output></label>'
+        )
+      })
+      .join('')}</div>`,
+  )
+}
+export function keys(capture?: Action) {
+  panel(
+    'מקשים',
+    `<p>${capture ? 'לחצו על מקש חדש או על Esc לביטול' : 'לחצו על מקש כדי להחליף אותו'}</p><div class="binds">${(Object.keys(bindings) as Action[]).map((k) => '<button data-do="key-' + k + '">' + bindings[k][1] + '<kbd>' + (capture === k ? '…' : keyLabel(save.keys[k])) + '</kbd></button>').join('')}</div><button data-do="defaults" class="reset">שחזור ברירות מחדל</button>`,
+    'wide',
+  )
+}
+export function about() {
+  panel(
+    'אודות',
+    `<p>עושים פה סדר הוא משחק פעולה סאטירי ישראלי. באתם לתפוס כיסא בבריכה וגיליתם שהכיסאות עפים אליכם.</p><p>כשהכיסא ביד, לחיצה שמאלית מכה בו. כדי לזרוק אותו, כוונו אל יריב ולחצו על מקש הזריקה.</p><p>שרדו שלושה גלים, התחמקו מהכיסאות ועצרו את המתפרעים. בין הגלים חפשו ערכת עזרה ראשונה ומכל גז פלפל.</p><p>הדמויות והאירוע בדיוניים. עיצוב הפארק מבוסס על תמונות מימית 2000 בחולון.</p>`,
+  )
+}
+function stars(n: number) {
+  return (
+    '<div class="stars">' +
+    [1, 2, 3].map((i) => '<i class="' + (i <= n ? 'won' : '') + '">' + icon('Star') + '</i>').join('') +
+    '</div>'
+  )
+}
+export function levels(l: LevelDefinition) {
+  panel(
+    'בחירת שלב',
+    `<div class="select"><div class="map">
+ <svg viewBox="0 0 320 430"><defs><pattern id="grid" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#ffffff36"/></pattern></defs>
+ <path fill="#1083bd" d="M0 0H320V430H0Z"/><path fill="url(#grid)" d="M0 0H320V430H0Z"/>
+ <path fill="#ffdc88" stroke="white" stroke-width="4" d="M164 46 204 60 224 41 233 14 246 19 245 76 222 99 221 131 204 155 211 200 194 247 174 287 168 343 154 410 77 226 111 193 129 152 144 94 159 83Z"/>
+ <path fill="#85c952" d="M167 51 207 65 229 40 235 22 241 24 238 77 218 97 205 125 181 131 128 166 147 93 164 83Z"/>
+ <path fill="#1083bd" d="M203 179 214 180 204 223 197 222Z M218 91Q238 79 221 108Q210 104 218 91"/>
+ <path fill="none" stroke="#ad7744" stroke-dasharray="4 6" stroke-width="3" d="M158 77Q123 189 179 175T155 386"/></svg>
+ ${[
+   ['חיפה', 49, 19],
+   ['ירושלים', 59, 40],
+   ['אילת', 47, 89],
+ ]
+   .map(([t, x, y]) => '<span style="left:' + x + '%;top:' + y + '%">' + icon('LockKeyhole') + t + '</span>')
+   .join('')}
+ <button class="marker" data-do="start">${icon('MapPin')} חולון</button></div>
+ <article><h2>${l.location}</h2><strong>${l.city} • ${l.event}</strong>${stars(save.stars[l.id] || 0)}<p>${l.description}</p>${save.best[l.id] ? '<p>שיא אישי ' + save.best[l.id] + '</p>' : ''}${button('start', 'התחלת משחק', 'Play', true)}</article></div>`,
+    'wide',
+  )
+}
+export function results(s: Session) {
+  const w = s.ended === 'win',
+    stats = s.stats
+  panel(
+    w ? 'הסדר הוחזר!' : 'זה לא הלך כמתוכנן...',
+    `${w ? stars(s.rating) : ''}<div class="summary">${[
+      ['זמן', seconds(stats.time)],
+      ['מתפרעים שנעצרו', stats.kills],
+      ['נזק שספגתם', stats.damage],
+      ['חמיקות מוצלחות', stats.dodges],
+      ['כיסאות שחמקתם מהם', stats.avoided],
+      ['קומבו שיא', stats.longest],
+      ['ניקוד סופי', stats.score],
+    ]
+      .map(([n, v]) => '<label>' + n + '<strong>' + v + '</strong></label>')
+      .join(
+        '',
+      )}</div><nav>${button('restart', w ? 'שחקו שוב' : 'נסה שוב', 'RotateCcw', true)}${button(w ? 'continue' : 'home', w ? 'המשך' : 'חזור לתפריט', w ? 'ChevronLeft' : 'House')}</nav>`,
+    '',
+    false,
+  )
+}

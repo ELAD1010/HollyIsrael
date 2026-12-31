@@ -1,0 +1,253 @@
+import { test, expect, type Page } from '@playwright/test'
+import type { Game } from '../src/main'
+declare global {
+  interface Window {
+    game: Game
+  }
+}
+test.use({ actionTimeout: 8500 })
+const errors: string[] = []
+const shot = (p: Page, name: string) => p.screenshot({ path: 'docs/screens/' + name + '.jpg', quality: 89 })
+const click = (p: Page, name: string) => p.locator('[data-do="' + name + '"]').click()
+const mode = (p: Page, m: string) => p.waitForFunction((m) => window.game.mode === m, m)
+test.beforeEach(async ({ page }) => {
+  errors.length = 0
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
+  await page.goto('/')
+  await page.waitForFunction(() => window.game)
+  await page.evaluate(() => window.game.ready.then(() => true))
+})
+test.afterEach(() => expect(errors).toEqual([]))
+test('RTL menu, settings, controls, location map, all intro shots and results loop', async ({ page: p }) => {
+  await expect(p.locator('html')).toHaveAttribute('dir', 'rtl')
+  await p.waitForTimeout(500)
+  await shot(p, 'menu')
+  await click(p, 'about')
+  await click(p, 'back')
+  await click(p, 'keys')
+  await click(p, 'key-kick')
+  await p.keyboard.press('KeyT')
+  await expect(p.locator('[data-do="key-kick"] kbd')).toHaveText('T')
+  await click(p, 'defaults')
+  await click(p, 'back')
+  await click(p, 'settings')
+  for (const quality of ['0', '1', '3', '2']) {
+    await p.locator('select').selectOption(quality)
+    expect(await p.evaluate(() => window.game.stage.renderer.shadowMap.enabled)).toBe(quality !== '0')
+  }
+  await click(p, 'back')
+  await click(p, 'levels')
+  await p.waitForTimeout(350)
+  await shot(p, 'map')
+  await p.getByRole('button', { name: 'התחלת משחק' }).click()
+  await mode(p, 'intro')
+  for (const [index, name] of ['aerial', 'pool', 'riot', 'hero', 'transition'].entries()) {
+    await p.waitForFunction(
+      (i) => window.game.cinema?.index === i && window.game.cinema.fraction > 0.56,
+      index,
+    )
+    await shot(p, name)
+  }
+  await mode(p, 'play')
+  await shot(p, 'game')
+  expect(await p.evaluate(() => window.game.s!.enemies.some((e) => e.held))).toBeTruthy()
+  await p.keyboard.press('Escape')
+  await mode(p, 'pause')
+  await click(p, 'settings')
+  await click(p, 'back')
+  await click(p, 'resume')
+  await mode(p, 'play')
+  // Run a deterministic pilot directly through the input interface in this page's simulation.
+  const run = await p.evaluate(async () => {
+    const g = window.game
+    const modulePath = '/tests/pilot.ts'
+    const { pilot } = await import(/* @vite-ignore */ modulePath)
+    const s = g.s!,
+      waves: number[] = []
+    for (let i = 0; i < 15000 && !s.ended; i++) {
+      const keys = pilot(s)
+      if (!waves.includes(s.wave)) waves.push(s.wave)
+      s.step(1 / 60, keys, keys.face)
+    }
+    g.step(1 / 60)
+    return { waves, kills: s.stats.kills, end: s.ended, hp: s.hero.hp }
+  })
+  console.log('Browser encounter', run)
+  expect(run.waves).toEqual([0, 1, 2])
+  expect(run.end).toBe('win')
+  expect(run.kills).toBe(20)
+  await mode(p, 'end')
+  await p.waitForTimeout(420)
+  await shot(p, 'win')
+  await click(p, 'continue')
+  await mode(p, 'home')
+  await p.reload()
+  await p.waitForFunction(() => window.game)
+  await click(p, 'levels')
+  await expect(p.locator('.won').first()).toBeVisible()
+})
+test('skip, real mouse and keyboard, chair throw, defeat, restart and resource counts', async ({
+  page: p,
+}) => {
+  await p.getByRole('button', { name: 'התחלת משחק' }).click()
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.evaluate(() => {
+    window.game.s!.freeze = true
+  })
+  const initial = await p.evaluate(() => ({
+    z: window.game.s!.hero.pos.z,
+    yaw: window.game.stage.follow.yaw,
+    locked: !!document.pointerLockElement,
+  }))
+  console.log('pointer lock', initial.locked)
+  await p.keyboard.down('w')
+  await p.waitForTimeout(310)
+  await p.keyboard.up('w')
+  expect(await p.evaluate(() => window.game.s!.hero.pos.z)).toBeLessThan(initial.z)
+  await p.mouse.move(690, 434)
+  await p.mouse.move(910, 430, { steps: 6 })
+  await p.waitForTimeout(110)
+  expect(await p.evaluate(() => window.game.stage.follow.yaw)).not.toBe(initial.yaw)
+  await p.mouse.down()
+  await p.waitForFunction(() => window.game.s!.hero.action === 'left')
+  await p.mouse.up()
+  await p.keyboard.down('r')
+  await p.waitForFunction(() => window.game.s!.hero.energy < 94)
+  await shot(p, 'spray')
+  await p.keyboard.up('r')
+  await p.evaluate(() => {
+    const g = window.game
+    g.s!.hero.pos.set(-3.65, 0, 2.62)
+    g.s!.hero.vel.setScalar(0)
+    g.stage.follow.yaw = Math.PI
+  })
+  await p.keyboard.press('e')
+  await p.waitForFunction(() => window.game.s!.hero.held?.kind === 'chair')
+  await p.waitForTimeout(550)
+  await shot(p, 'carry')
+  expect(
+    await p.evaluate(() => {
+      const g = window.game
+      const park = g.stage.park as import('../src/levels/park').Park
+      return park.canopies.some((o) => !o.group.visible)
+    }),
+  ).toBe(true)
+  await p.keyboard.press('g')
+  await p.waitForFunction(() => window.game.s!.props.some((o) => o.source?.hero))
+  await p.keyboard.press('Tab')
+  await p.waitForFunction(() => !!window.game.stage.follow.lock)
+  await p.keyboard.press('Escape')
+  await mode(p, 'pause')
+  await click(p, 'resume')
+  await p.evaluate(() => {
+    const g = window.game
+    g.s!.freeze = false
+    for (let i = 0; i < 4800 && g.mode === 'play'; i++) g.step(1 / 60)
+  })
+  await mode(p, 'end')
+  await p.waitForTimeout(350)
+  await shot(p, 'loss')
+  await click(p, 'restart')
+  await mode(p, 'play')
+  const samples = []
+  for (let i = 0; i < 6; i++) {
+    await p.waitForTimeout(380)
+    samples.push(
+      await p.evaluate(() => ({
+        ...window.game.stage.renderer.info.memory,
+        bodies: window.game.s!.world.world.bodies.len(),
+      })),
+    )
+    await p.keyboard.press('Escape')
+    await mode(p, 'pause')
+    await click(p, 'restart')
+    await mode(p, 'play')
+  }
+  console.log('restart samples', samples)
+  expect(samples.at(-1)!.geometries).toBeLessThanOrEqual(samples[1].geometries + 1)
+  expect(samples.at(-1)!.textures).toBeLessThanOrEqual(samples[1].textures + 1)
+  expect(samples.at(-1)!.bodies).toBe(samples[1].bodies)
+  await p.keyboard.press('Escape')
+  await click(p, 'home')
+  await p.getByRole('button', { name: 'התחלת משחק' }).click()
+  await mode(p, 'intro')
+  await p.keyboard.press('Enter')
+  await mode(p, 'play')
+})
+test('measure a visible game, high quality', async ({ page: p }) => {
+  await p.getByRole('button', { name: 'התחלת משחק' }).click()
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.waitForTimeout(650)
+  const result = await p.evaluate(async () => {
+    const r = window.game.stage.renderer,
+      gl = r.getContext(),
+      ext = gl.getExtension('WEBGL_debug_renderer_info')
+    const times: number[] = [],
+      first = performance.now()
+    while (performance.now() - first < 5000)
+      times.push(await new Promise<number>((resolve) => requestAnimationFrame(resolve)))
+    const diff = times
+      .slice(1)
+      .map((n, i) => n - times[i])
+      .sort((a, b) => a - b)
+    return {
+      fps: (1000 * diff.length) / (times.at(-1)! - times[0]),
+      p95: diff[Math.floor(0.95 * diff.length)],
+      gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown',
+      calls: r.info.render.calls,
+      triangles: r.info.render.triangles,
+    }
+  })
+  console.log('1440x810', result)
+})
+test('rendered three-wave run with a real-time controller and no stat cheats', async ({ page: p }) => {
+  await click(p, 'start')
+  await mode(p, 'intro')
+  await p.evaluate(async () => {
+    const path = '/tests/pilot.ts'
+    const { pilot } = await import(/* @vite-ignore */ path)
+    const g = window.game
+    const step = g.step.bind(g)
+    g.step = (dt: number) => {
+      if (g.mode === 'play' && g.s) {
+        const bot = pilot(g.s)
+        g.input.held = bot.held
+        g.input.pressed = bot.pressed
+        g.stage.follow.yaw = bot.face
+      }
+      step(dt)
+    }
+  })
+  await p.keyboard.press('Enter')
+  await mode(p, 'play')
+  for (let i = 0; i < 3; i++) {
+    await p.waitForFunction((i) => window.game.s!.wave === i && window.game.s!.living.length > 0, i, {
+      timeout: 42000,
+    })
+    await p.waitForTimeout(1720)
+    await shot(p, 'wave-' + (i + 1))
+  }
+  await p.waitForFunction(() => window.game.mode === 'end', null, { timeout: 42000 })
+  const final = await p.evaluate(() => ({ end: window.game.s!.ended, ...window.game.s!.stats }))
+  console.log('real-time run', final)
+  expect(final.end).toBe('win')
+  expect(final.kills).toBe(20)
+})
+test('development overlay opens and closes with F3', async ({ page: p }) => {
+  await click(p, 'start')
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.keyboard.press('F3')
+  await expect(p.getByRole('button', { name: /כלי פיתוח/ })).toBeVisible()
+  await p.keyboard.press('F3')
+  await expect(p.getByRole('button', { name: /כלי פיתוח/ })).toBeHidden()
+})
+
