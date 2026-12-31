@@ -30,6 +30,8 @@ common.onBeforeCompile = (program) => {
 }
 const groups: Record<string, string> = {
   patch: 'chest',
+  vest: 'chest',
+  sweep: 'head',
   chain: 'chest',
   quiff: 'head',
   crop: 'head',
@@ -48,13 +50,15 @@ function compile(scene: T.Group, index = -1) {
     shorts,
     band,
     brow,
-    tip: index === 0 ? 'ffda67' : hair,
+    tip: index === 0 ? 'ffc347' : hair,
     eyes: index === 0 ? '1474ee' : '512812',
   }
   const skip: Record<string, boolean> = {
     glasses: ![1, 4, 6].includes(index),
     chain: ![1, 3, 5, 6].includes(index),
     patch: index !== 0,
+    vest: index !== 0,
+    sweep: index !== 0,
     quiff: ![0, 2, 5].includes(index),
     beard: ![1, 3, 6].includes(index),
   }
@@ -72,10 +76,23 @@ function compile(scene: T.Group, index = -1) {
       attr = new Float32Array(3 * n),
       ids = new Uint16Array(4 * n),
       weights = new Float32Array(4 * n)
+    // Keep the shirt hem at the waist during twists and soften joint seams.
+    const hem = part === 'vest' || (part === 'chest' && m.name === 'shirt')
+    const blend = index >= 0 && (hem || (m.name === 'skin' && /^(arm|fore)[LR]$/.test(part)))
+    const parent = blend ? names.indexOf(joints[names[id]][0]) : -1
     for (let i = 0; i < n; i++) {
       color.toArray(attr, i * 3)
       ids[i * 4] = id
       weights[i * 4] = 1
+      if (blend) {
+        const y = g.attributes.position.getY(i)
+        const weight = hem
+          ? 1 - T.MathUtils.smoothstep(y, 0.935, 1.24)
+          : 0.48 * T.MathUtils.smoothstep(y - joints[part][2], -0.13, 0.085)
+        ids[i * 4 + 1] = parent
+        weights[i * 4 + 1] = weight
+        weights[i * 4] = 1 - weight
+      }
     }
     g.setAttribute('color', new T.BufferAttribute(attr, 3))
     if (index >= 0) {

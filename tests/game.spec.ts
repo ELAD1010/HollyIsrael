@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { Game } from '../src/main'
+import type { Fighter } from '../src/combat/fighter'
 declare global {
   interface Window {
     game: Game
@@ -87,6 +88,30 @@ test('mouse look turns the idle hero and stays in control during strafing and ba
   expect(back.facing).toBeCloseTo(back.yaw)
   expect(back.model).toBeCloseTo(back.yaw)
   await p.keyboard.up('s')
+})
+test('close target lock separates both fighters on screen and releases back to free aim', async ({
+  page: p,
+}) => {
+  await click(p, 'start')
+  await mode(p, 'intro')
+  await p.keyboard.press('Space')
+  await mode(p, 'play')
+  await p.evaluate(() => {
+    const s = window.game.s!
+    s.freeze = true
+    s.enemies[0].pos.copy(s.hero.pos).z -= 1.55
+  })
+  const separation = () =>
+    p.evaluate(() => {
+      const { stage, s } = window.game
+      const screenX = (actor: Fighter) => actor.pos.clone().setY(1.5).project(stage.cam).x
+      return Math.abs(screenX(s!.hero) - screenX(s!.enemies[0]))
+    })
+  await p.keyboard.press('Tab')
+  await expect.poll(separation).toBeGreaterThan(0.115)
+  await shot(p, 'close-lock')
+  await p.keyboard.press('Tab')
+  await expect.poll(separation).toBeLessThan(0.02)
 })
 test('parasol stays intact on impact and the camera can look out from under it', async ({ page: p }) => {
   await click(p, 'start')

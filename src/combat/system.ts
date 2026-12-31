@@ -2,7 +2,7 @@ import { Vector3 as V } from 'three'
 import type { Physics } from '../physics/world'
 import { Prop, unreserve } from '../physics/props'
 import { attacks, spray } from '../weapons/registry'
-import { dir, Fighter, heading, inArc, type Feedback } from './fighter'
+import { dir, Fighter, heading, inArc, jumpSpeed, type Feedback } from './fighter'
 import type { Controls } from '../core/input'
 export const newStats = () => ({ time: 0, kills: 0, damage: 0, dodges: 0, avoided: 0, longest: 0, score: 0 })
 export class Combat {
@@ -13,6 +13,9 @@ export class Combat {
   chainTime = 0
   buffer = ''
   expires = 0
+  dodgeWindow = 0
+  private dodgeSide = 0
+  private dodgeForward = 0
   stop = 0
   invincible = false
   near?: Prop
@@ -83,7 +86,7 @@ export class Combat {
     this.fx(effect, v.pos, damage)
     this.stop = Math.max(this.stop, power >= 8 ? 0.057 : 0.025)
     v.force.copy(vector).multiplyScalar(power * (1 - v.resist))
-    if (!guarded && (!v.alive || power >= 7 || v.role !== 'heavy' || !v.attack)) {
+    if (!v.alive || (!guarded && (power >= 7 || v.role !== 'heavy' || !v.attack))) {
       unreserve(v)
       v.held?.release()
       if (!v.alive) {
@@ -135,6 +138,21 @@ export class Combat {
       this.fx('blind', f.pos)
     }
   }
+  // Hit stop freezes simulation time, but a tap can begin and end during it.
+  queueInput(keys: Controls) {
+    const p = this.hero
+    if (keys.pressed('dodge')) {
+      this.dodgeWindow = 0.15
+      this.dodgeSide = +keys.held('right') - +keys.held('left')
+      this.dodgeForward = +keys.held('forward') - +keys.held('back')
+    }
+    for (const k of ['light', 'heavy', 'kick', 'throw', 'use'] as const)
+      if (keys.pressed(k)) {
+        this.buffer = k
+        const chain = k === 'light' && p.attack && p.age >= p.attack.windup
+        this.expires = chain ? Math.max(0.245, p.duration - p.age + 0.04) : 0.245
+      }
+  }
   control(keys: Controls, yaw: number, dt: number, lock?: Fighter) {
     const p = this.hero
     // Use the same facing for the model, the guard and every active hit frame.
@@ -145,6 +163,8 @@ export class Combat {
     this.window -= dt
     this.chainTime -= dt
     this.expires -= dt
+    this.dodgeWindow -= dt
+    this.queueInput(keys)
     if (this.window <= 0) this.combo = 0
     if (this.chainTime <= 0) this.chain = 0
     const forward = +keys.held('forward') - +keys.held('back')
@@ -157,11 +177,6 @@ export class Combat {
       .normalize()
     const moving = forward !== 0 || right !== 0
     const firing = keys.held('spray') || (p.slot === 2 && keys.held('light'))
-    for (const k of ['light', 'heavy', 'kick', 'throw', 'use'] as const)
-      if (keys.pressed(k)) {
-        this.buffer = k
-        this.expires = 0.245
-      }
     this.near = undefined
     let distance = 2.05
     for (const o of this.props)
@@ -170,9 +185,15 @@ export class Combat {
         distance = p.pos.distanceTo(o.pos)
       }
     const cancel = !!p.attack && p.age > p.attack.windup + p.attack.active
-    if (keys.pressed('dodge') && (!p.action || cancel) && p.spend(18)) {
+    if (this.dodgeWindow > 0 && (!p.action || cancel) && p.spend(18)) {
+      this.dodgeWindow = 0
       p.act('dodge', 0.43)
-      p.vel.copy(moving ? move : dir(yaw + Math.PI)).multiplyScalar(9)
+      p.dodgeSide = this.dodgeSide
+      p.dodgeForward = this.dodgeForward || (this.dodgeSide ? 0 : -1)
+      p.vel
+        .copy(dir(yaw))
+        .multiplyScalar(p.dodgeForward)
+        .addScaledVector(dir(yaw - Math.PI / 2), p.dodgeSide)
       this.fx('dodge', p.pos)
       this.buffer = ''
     }
@@ -183,7 +204,12 @@ export class Combat {
         const range = enemy ? p.pos.distanceTo(enemy.pos) : 13
         p.aim.copy(p.pos).addScaledVector(dir(p.yaw), range)
       }
-      if (p.action !== 'dodge') p.vel.copy(move).multiplyScalar(p.attack ? 1.14 : 0)
+      if (p.action === 'dodge') {
+        // Push off quickly and brake into the landing without changing course.
+        p.vel.setLength(2.2 + 10.7 * Math.sin(Math.PI * p.phase))
+      } else if (p.action === 'land') {
+        p.vel.lerp(move.multiplyScalar(p.vel.length()), 1 - Math.exp(-dt * 18))
+      } else p.vel.copy(move).multiplyScalar(p.attack ? 1.14 : 0)
       return
     }
     if (keys.pressed('can') || keys.pressed('fists') || keys.pressed('melee')) {
@@ -205,10 +231,10 @@ export class Combat {
     else if (forward === 0) p.motion = 'strafe'
     else p.motion = sprint ? 'sprint' : 'run'
     if (keys.pressed('jump') && p.pos.y <= 0 && p.spend(8)) {
-      p.vertical = 6.52
+      p.vertical = jumpSpeed
       this.fx('dodge', p.pos)
     }
-    if (p.pos.y > 0.05 && !p.held) p.motion = 'jump'
+    if ((p.pos.y > 0 || p.vertical > 0) && !p.held) p.motion = 'jump'
     if (p.block) return
     if (firing && !p.held) {
       this.mist(dt)

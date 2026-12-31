@@ -89,6 +89,7 @@ export class Session {
     const p = this.hero,
       c = this.combat
     if (c.stop > 0) {
+      c.queueInput(keys)
       c.stop -= dt
       return
     }
@@ -104,6 +105,7 @@ export class Session {
     const group = this.enemies
     for (const f of this.actors) {
       if (!f.hero && this.freeze) continue
+      f.lastPos.copy(f.pos)
       f.tick(dt)
       if (!f.alive) {
         f.vel.setScalar(0)
@@ -129,7 +131,11 @@ export class Session {
       f.vertical -= dt * 17
       f.pos.y += f.vertical * dt
       if (f.pos.y < 0) {
-        if (f.vertical < -4 && !f.action) f.act('land', 0.16)
+        if (f.vertical < -4 && !f.action) {
+          f.act('land', 0.16)
+          this.fx('step', f.pos)
+          this.fx('dust', f.pos)
+        }
         f.pos.y = 0
         f.vertical = 0
       }
@@ -137,6 +143,7 @@ export class Session {
     this.crowd.separate(this.actors)
     for (const f of this.actors) {
       this.world.constrain(f.pos, 0.42 * f.scale)
+      if (f.hero || !this.freeze) f.trackSteps(dt, this.fx)
       if (f.alive) f.body.setNextKinematicTranslation({ x: f.pos.x, y: f.pos.y + 0.93, z: f.pos.z })
     }
     this.world.world.timestep = dt

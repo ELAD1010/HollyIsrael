@@ -2,7 +2,7 @@ import { AnimationMixer, Bone, Vector3 } from 'three'
 import { expect, test } from 'vitest'
 import { clip, joints } from '../src/rendering/animation'
 
-test.each([-1, 1])('strafe %i alternates planted feet and steps sideways', (direction) => {
+function rig(sequence: ReturnType<typeof clip>) {
   const root = new Bone()
   const bones: Record<string, Bone> = {}
   for (const [name, [parent, x, y, z]] of Object.entries(joints)) {
@@ -18,7 +18,11 @@ test.each([-1, 1])('strafe %i alternates planted feet and steps sideways', (dire
     bones[name] = bone
   }
   const mixer = new AnimationMixer(root)
-  mixer.clipAction(clip('strafe', direction)).play()
+  mixer.clipAction(sequence).play()
+  return { mixer, bones }
+}
+test.each([-1, 1])('strafe %i alternates planted feet and steps sideways', (direction) => {
+  const { mixer, bones } = rig(clip('strafe', direction))
   const lead = direction < 0 ? bones.footR : bones.footL
   const trail = direction < 0 ? bones.footL : bones.footR
   const foot = (bone: Bone) => bone.getWorldPosition(new Vector3())
@@ -34,4 +38,23 @@ test.each([-1, 1])('strafe %i alternates planted feet and steps sideways', (dire
   mixer.setTime(0.5)
   expect(foot(trail).y).toBeCloseTo(start.y)
   expect(foot(lead).y).toBeGreaterThan(start.y + 0.1)
+})
+test.each(['left', 'right', 'heavy'])('the %s punch extends along the aim line at impact', (id) => {
+  const { mixer, bones } = rig(clip(id))
+  mixer.setTime(0.45)
+  const hand = (id === 'left' ? bones.handL : bones.handR).getWorldPosition(new Vector3())
+  expect(hand.z).toBeGreaterThan(0.85)
+  expect(Math.abs(hand.x)).toBeLessThan(0.23)
+})
+test.each(['block', 'spray', 'carry'])('%s keeps the upper pose while stepping forward', (id) => {
+  const { mixer, bones } = rig(clip(id, 0, 1, 'walk'))
+  mixer.setTime(0)
+  const start = bones.footR.getWorldPosition(new Vector3())
+  const arm = bones.armR.quaternion.clone()
+  mixer.setTime(0.35)
+  const end = bones.footR.getWorldPosition(new Vector3())
+  expect(start.z - end.z).toBeGreaterThan(0.5)
+  expect(start.y).toBeCloseTo(joints.footR[2])
+  expect(end.y).toBeCloseTo(start.y)
+  expect(arm.angleTo(bones.armR.quaternion)).toBeLessThan(0.001)
 })

@@ -63,7 +63,7 @@ export class Sound {
       this.lastMist = t
     }
     if (k === 'step') {
-      if (t - this.lastStep < 0.255) return
+      if (t - this.lastStep < 0.11) return
       this.lastStep = t
     }
     if (k === 'quip') {

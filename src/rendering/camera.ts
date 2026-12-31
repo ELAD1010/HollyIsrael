@@ -16,6 +16,7 @@ export class Follow {
   shake = 0
   focus = new V()
   lock?: Fighter
+  private lockAngle = 0
   free = false
   constructor(
     public cam: PerspectiveCamera,
@@ -101,7 +102,12 @@ export class Follow {
     const target = p.pos.clone().setY(1.22 + p.pos.y * 0.53)
     this.focus.lerp(target, snap ? 1 : 1 - Math.exp(-dt * 18))
     const pitch = this.pitch + Math.min(0.19, busy * 0.05)
-    const eye = this.focus.clone().addScaledVector(f, -d * Math.cos(pitch))
+    // Frame both fighters in a close lock without rotating the movement axes.
+    const range = this.lock?.pos.distanceTo(p.pos) ?? Infinity
+    const angle = 0.72 * (1 - M.smoothstep(range, 1.45, 5.5))
+    this.lockAngle = snap ? angle : M.damp(this.lockAngle, angle, 7, dt)
+    const orbit = dir(this.yaw + this.lockAngle)
+    const eye = this.focus.clone().addScaledVector(orbit, -d * Math.cos(pitch))
     eye.y += d * Math.sin(pitch)
     eye.y = Math.max(0.48, eye.y)
     this.clearance(eye, true)
@@ -124,7 +130,7 @@ export class Follow {
     this.shake = Math.max(0, this.shake - dt * 0.68)
     if (this.shake) cam.position.addScaledVector(new V().randomDirection(), this.shake)
     this.clearance(cam.position)
-    cam.lookAt(this.focus)
+    cam.lookAt(this.focus.clone().addScaledVector(f, this.lockAngle * 0.8))
     const sprinting =
       p.motion === 'sprint' ||
       ((p.motion === 'strafe' || p.motion === 'back') && p.vel.lengthSq() > p.speed ** 2 + 1)

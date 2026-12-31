@@ -35,7 +35,10 @@ export class Game {
     if (k === 'wave' && this.s) this.hud.notify(this.level.waves[n!].label)
     if (k === 'slam' || k === 'hurt') this.stage.follow.shake = k === 'slam' ? 0.113 : 0.068
     this.hud.fx(k, p, n)
-    this.stage.effects.emit(k, p, n)
+    if (k === 'mist' && this.s) {
+      const can = this.stage.actors.get(this.s.hero)?.can
+      if (can?.visible) this.stage.effects.emit(k, can.localToWorld(p.clone().set(0, 0.16, 0)), n)
+    } else this.stage.effects.emit(k, p, n)
     this.sound.play(k, p)
   }
   constructor() {
@@ -246,7 +249,6 @@ export class Game {
     const f = this.stage.follow
     f.update(dt, s.hero, s.enemies, this.input, s.world)
     if (!f.free) s.step(dt, this.input, f.yaw, f.lock)
-    if (s.hero.vel.length() > 2 && s.hero.pos.y <= 0) this.sound.play('step', s.hero.pos)
     this.input.flush()
     if (s.ended) {
       this.modeTo('end')

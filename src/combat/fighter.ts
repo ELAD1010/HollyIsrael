@@ -9,6 +9,9 @@ export const roles = {
   heavy: { hp: 130, speed: 2.48, scale: 1.18, resist: 0.38, delay: 0.83, aggro: 0.78 },
 }
 export type Role = keyof typeof roles
+// Metres travelled in a full left/right cycle, before model scaling.
+export const strides = { walk: 1.64, run: 2.78, sprint: 3.56, back: 2.22, strafe: 1.68 }
+export const jumpSpeed = 6.52
 export type State =
   | 'Idle'
   | 'Patrol'
@@ -63,6 +66,11 @@ export class Fighter {
   motion = 'idle'
   lateral = 0
   longitudinal = 0
+  gait: keyof typeof strides | '' = ''
+  stepPhase = 0
+  lastPos = new V()
+  dodgeSide = 0
+  dodgeForward = 0
   action = ''
   age = 0
   duration = 0
@@ -97,6 +105,49 @@ export class Fighter {
   }
   get alive() {
     return this.hp > 0
+  }
+  trackSteps(dt: number, fx: Feedback) {
+    const dx = this.pos.x - this.lastPos.x,
+      dz = this.pos.z - this.lastPos.z
+    const speed = this.vel.length()
+    // Measure only progress along the intended move, excluding enemy shoves.
+    const travel = Math.min(speed * dt, (dx * this.vel.x + dz * this.vel.z) / Math.max(speed, 0.01))
+    if (
+      !this.alive ||
+      this.action ||
+      this.pos.y > 0 ||
+      this.blind > 0 ||
+      travel < 0.35 * dt ||
+      (this.hero && !this.lateral && !this.longitudinal)
+    ) {
+      this.gait = ''
+      return
+    }
+    const reverse = this.hero ? this.longitudinal < 0 : this.vel.dot(dir(this.yaw)) < -speed * 0.5
+    const gait = this.lateral
+      ? 'strafe'
+      : reverse
+        ? 'back'
+        : this.motion === 'sprint'
+          ? 'sprint'
+          : speed > 2.65
+            ? 'run'
+            : 'walk'
+    if (!this.gait) this.stepPhase = 0
+    this.gait = gait
+    const prev = this.stepPhase
+    this.stepPhase += Math.min(travel / (strides[gait] * this.scale), dt * 3.75)
+    if (Math.floor(prev * 2) !== Math.floor(this.stepPhase * 2)) {
+      const foot = this.pos
+        .clone()
+        .addScaledVector(
+          dir(this.yaw + Math.PI / 2),
+          (this.stepPhase >= 1 ? 1 : -1) * (-this.lateral || 1) * 0.18,
+        )
+      if (this.hero) fx('step', foot)
+      if (speed > 4) fx('dust', foot)
+    }
+    this.stepPhase %= 1
   }
   get hero() {
     return this.role === 'hero'

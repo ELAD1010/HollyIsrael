@@ -47,6 +47,57 @@ test('free aim is independent of movement, even diagonally and during a dodge', 
   s.combat.control({ held: () => false, pressed: () => false }, -0.6, STEP)
   expect(p.yaw).toBe(-0.6)
 })
+test('stepping follows actual travel and stops at an obstacle', () => {
+  s.freeze = true
+  s.hero.pos.set(-5, 0, 9)
+  run(24, 'forward')
+  expect(s.hero.pos.z).toBeCloseTo(7.57)
+  expect(s.hero.gait).toBe('')
+  events.length = 0
+  run(45, 'forward', 'sprint')
+  expect(events).not.toContain('step')
+  run(40, 'right', 'block')
+  expect(s.hero.gait).toBe('strafe')
+  expect(events).toContain('step')
+})
+test('a light tap during hit stop chains into the second punch', () => {
+  s.freeze = true
+  s.enemies[0].pos.copy(s.hero.pos).z -= 1.45
+  run(8, 'light')
+  expect(s.combat.stop).toBeGreaterThan(0)
+  run(1, 'light')
+  run(20)
+  expect(s.hero.action).toBe('right')
+})
+test('a buffered dodge remembers a released direction through hit stop and recovery', () => {
+  s.freeze = true
+  s.enemies[0].pos.copy(s.hero.pos).z -= 1.45
+  run(8, 'light')
+  run(1, 'left', 'dodge')
+  run(12)
+  expect(s.hero.action).toBe('dodge')
+  expect(s.hero.vel.x).toBeLessThan(0)
+  expect(s.hero.vel.z).toBeCloseTo(0)
+  expect(s.hero.yaw).toBeCloseTo(Math.PI)
+})
+test('a moving landing keeps momentum and plays one landing sound', () => {
+  s.freeze = true
+  run(1, 'jump', 'forward')
+  events.length = 0
+  run(48, 'forward')
+  expect(s.hero.action).toBe('land')
+  expect(s.hero.vel.z).toBeLessThan(-5)
+  expect(events.filter((k) => k === 'step')).toHaveLength(1)
+})
+test('a lethal blocked hit still triggers knockout', () => {
+  s.hero.hp = 1
+  s.hero.block = true
+  const attacker = s.enemies[0]
+  attacker.pos.copy(s.hero.pos).z -= 1
+  s.combat.hit(attacker, s.hero, 10, new V(), 3)
+  expect(s.hero.action).toBe('fall')
+  expect(s.hero.body.isEnabled()).toBe(false)
+})
 test('a sidestepping punch hits ahead without turning toward a nearby opponent behind', () => {
   s.freeze = true
   const [front, behind] = s.enemies
