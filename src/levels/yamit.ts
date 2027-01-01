@@ -161,8 +161,11 @@ export const yamit: LevelDefinition = {
   reward: 1200,
 }
 import { parking } from './parking'
+import { cinema } from '../cinema/timeline'
 yamit.next = parking.id
+parking.next = cinema.id
 export const LevelRegistry = new Map([
   [yamit.id, yamit],
   [parking.id, parking],
+  [cinema.id, cinema],
 ])

@@ -2,7 +2,16 @@ import { VoiceTrack } from './voiceTrack'
 import { save } from '../core/save'
 import { Vector3 as V, PerspectiveCamera } from 'three'
 type Channel = 'music' | 'ambience' | 'effects' | 'voices'
+import { HallSound } from '../cinema/sound'
 export class Sound {
+  hall?: HallSound
+  async enterHall() {
+    if (!this.ctx) return
+    this.hall ??= new HallSound(this, this.ctx)
+    this.hall.enabled = true
+    this.volumes()
+    await this.hall.load()
+  }
   speech?: VoiceTrack
   ctx?: AudioContext
   gains = {} as Record<Channel, GainNode>
@@ -102,15 +111,26 @@ export class Sound {
           await (await fetch('./assets/audio/' + file + '.mp3')).arrayBuffer(),
         )
         track.loop = true
-        track.connect(this.gains[k])
+        if (k === 'ambience') {
+          this.pool = ctx.createGain()
+          track.connect(this.pool).connect(this.gains[k])
+          this.volumes()
+        } else track.connect(this.gains[k])
         track.start()
       }),
     )
   }
+  pool?: GainNode
   volumes() {
+    if (this.pool && this.ctx)
+      this.pool.gain.setTargetAtTime(this.hall?.enabled ? 0 : 1, this.ctx.currentTime, 0.05)
     const s = save.settings
-    const talking = this.speech?.active && s.voices > 0
+    const talking = (this.speech?.active || this.hall?.track.active) && s.voices > 0
     const mix = { ambience: 3.5, music: talking ? 0.17 : 0.42, effects: talking ? 0.68 : 1, voices: 1 }
+    if (this.hall?.enabled) {
+      mix.music = 0
+      mix.ambience = 1
+    }
     if (this.ctx)
       for (const k of Object.keys(this.gains) as Channel[])
         this.gains[k].gain.setTargetAtTime(
@@ -127,6 +147,7 @@ export class Sound {
     const c = this.ctx
     if (!c || save.settings.muted) return
     const t = c.currentTime
+    if (pos && this.hall?.enabled && this.hall.effect(k, pos)) return
     if (k === 'mist') {
       if (t - this.lastMist < 0.084) return
       this.lastMist = t

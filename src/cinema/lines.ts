@@ -1,0 +1,55 @@
+import { Script } from '../missions/dialogue'
+export const words = {
+  price: { role: 'אתם', words: 'שבעים שקל על פופקורן וקולה?! מה שמו בפנים, זהב?', seconds: 5.49 },
+  peace: { role: 'אתם', words: 'סוף סוף קצת שקט.', seconds: 1.91 },
+  me: { role: 'אתם', words: 'רגע, זה לא אני?', seconds: 1.91 },
+  quiet: { role: 'אתם', words: "חבר'ה, אפשר לראות פה סרט בשקט?", seconds: 3.11 },
+  safari: { role: 'אתם', words: 'אם רציתי לראות קופים הייתי הולך לספארי.', seconds: 3.18 },
+  watch: { role: 'אתם', words: 'עכשיו אפשר לראות את הסרט.', seconds: 2.25 },
+  really: { role: 'אתם', words: 'נו באמת...', seconds: 1.65 },
+  h1: { role: 'אתם', words: 'באתי לראות סרט, לא לשחק מחניים.', seconds: 3.04 },
+  h2: { role: 'אתם', words: 'אפשר חמש דקות של שקט?', seconds: 2.13 },
+  h3: { role: 'אתם', words: 'מי חינך אתכם?', seconds: 1.65 },
+  h4: { role: 'אתם', words: 'זהו, עכשיו הגזמתם.', seconds: 2.25 },
+  h5: { role: 'אתם', words: 'עוד מישהו רוצה קולה?', seconds: 1.65 },
+  h6: { role: 'אתם', words: "לפחות תזרקו נאצ'וס.", seconds: 2.18 },
+  pop: { role: 'ליאור', words: 'אה, אתה רוצה גם פופקורן?', seconds: 2.22 },
+  combo: { role: 'ליאור', words: 'אחי, אתה יודע כמה עלה לי הקומבו הזה?!', seconds: 2.87 },
+  last: { role: 'ליאור', words: 'יאללה, נגמר הסרט!', seconds: 2.13 },
+  innocent: { role: 'ליאור', words: 'מה עשינו אחי? אנחנו רואים סרט.', seconds: 3.42 },
+  talk: { role: 'החבר׳ה', words: 'מה אחי? כן, אני בסרט עכשיו, דבר!', seconds: 4.19 },
+  buy: { role: 'החבר׳ה', words: 'מה קרה אחי? תקנה את כל האולם אם אתה רוצה שקט.', seconds: 4.29 },
+  take: { role: 'החבר׳ה', words: 'לפחות אפשר לקחת את הפופקורן?', seconds: 2.15 },
+  p1: { role: 'החבר׳ה', words: 'מי רוצה פופקורן?', seconds: 1.65 },
+  p2: { role: 'החבר׳ה', words: 'אחי תראה איזה זריקה!', seconds: 1.72 },
+  p3: { role: 'החבר׳ה', words: 'תצלם תצלם!', seconds: 1.65 },
+  p4: { role: 'החבר׳ה', words: 'יש לך עוד קולה?', seconds: 1.65 },
+  p5: { role: 'החבר׳ה', words: 'אחי זה היה בלי סוכר!', seconds: 1.67 },
+  p6: { role: 'החבר׳ה', words: 'מה אתה מסתובב?', seconds: 1.65 },
+  p7: { role: 'החבר׳ה', words: 'של מי הדלי הזה?', seconds: 1.65 },
+  p8: { role: 'החבר׳ה', words: 'וואי הוא תפס את זה!', seconds: 1.65 },
+  p9: { role: 'החבר׳ה', words: 'עזוב אחי, עכשיו אני זורק!', seconds: 2.18 },
+  please: { role: 'מהקהל', words: 'אפשר קצת שקט בבקשה?', seconds: 1.77 },
+  a1: { role: 'מהקהל', words: 'ששששששש!', seconds: 1.65 },
+  a2: { role: 'מהקהל', words: 'שילמתי חמישים שקל על הכרטיס הזה!', seconds: 2.49 },
+  a3: { role: 'מהקהל', words: 'איפה הסדרן?!', seconds: 1.65 },
+  a4: { role: 'מהקהל', words: 'אפשר לראות פה סרט?!', seconds: 1.65 },
+  a5: { role: 'מהקהל', words: 'נו באמת!', seconds: 1.65 },
+  a6: { role: 'מהקהל', words: 'מספיק כבר!', seconds: 1.65 },
+  a7: { role: 'מהקהל', words: 'אני רוצה החזר כספי!', seconds: 1.65 },
+  a8: { role: 'מהקהל', words: 'זה יותר מעניין מהסרט.', seconds: 1.86 },
+  out: { role: 'הסדרן', words: "חבר'ה, קיבלתי פה עשרים תלונות. כולם החוצה, עכשיו.", seconds: 6.09 },
+  yes: { role: 'הסדרן', words: 'כן, אני רואה.', seconds: 1.82 },
+  go: { role: 'הסדרן', words: 'החוצה.', seconds: 1.65 },
+  friday: { role: 'הפקק האחרון', words: 'יום שישי. כל מה שהוא רצה זה להגיע הביתה לפני שבת.', seconds: 5.27 },
+  chair: { role: 'הפקק האחרון', words: 'הם לקחו לו את הכיסא.', seconds: 1.67 },
+  spot: { role: 'הפקק האחרון', words: 'ואז הם לקחו לו את החניה.', seconds: 2.13 },
+  jam: { role: 'הפקק האחרון', words: 'הפקק האחרון. מבוסס על סיפור שיצא משליטה.', seconds: 4.79 },
+}
+export type Key = keyof typeof words
+export const castNames = Object.fromEntries(Object.values(words).map((v) => [v.role, v.role]))
+export class CinemaDialogue extends Script<Key> {
+  constructor() {
+    super(words, castNames)
+  }
+}

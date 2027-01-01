@@ -41,7 +41,7 @@ export type LevelDefinition = {
   shots: Shot[]
   lighting: { sun: number; sky: number }
   audio: { music: string; ambient: string }
-  finish: 'clear' | 'mission'
+  finish: 'clear' | 'mission' | 'cinema'
   reward: number
   next?: string
 }

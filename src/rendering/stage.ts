@@ -35,7 +35,9 @@ export const environments: Record<string, new (level: Session['level'], assets: 
   park: Park,
   street: Street,
 }
+import { TheaterView } from '../cinema/view'
 export class Stage {
+  hall?: TheaterView
   skyLight = new T.HemisphereLight(0xe1f1ff, 0xb9c3eb)
   renderer: T.WebGLRenderer
   cam = new T.PerspectiveCamera(60, 1, 0.06, 210)
@@ -140,6 +142,10 @@ export class Stage {
   }
   load(s: Session) {
     this.clear()
+    if (s.theater) {
+      this.hall = new TheaterView(this.assets, s.theater)
+      return
+    }
     if (this.park?.level !== s.level) {
       if (this.park) {
         if (this.park instanceof Street) this.park.dispose()
@@ -175,6 +181,8 @@ export class Stage {
     this.follow = new Follow(this.cam, this.park.canopies, s.mission?.fleet)
   }
   clear() {
+    this.hall?.dispose()
+    this.hall = undefined
     for (const view of this.actors.values()) view.anim.dispose()
     this.missionView?.dispose()
     this.missionView = undefined
@@ -185,6 +193,11 @@ export class Stage {
     this.effects.clear()
   }
   render(s: Session, dt: number, t: number) {
+    if (s.theater && this.hall) {
+      this.hall.update(s.theater, this.cam, dt)
+      this.renderer.render(this.hall.scene, this.cam)
+      return
+    }
     this.park!.update(t, s.panic, this.cam.position)
     for (const [actor, view] of this.actors)
       if (!s.actors.includes(actor)) {

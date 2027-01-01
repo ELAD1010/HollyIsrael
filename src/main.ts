@@ -1,3 +1,4 @@
+import { cinema } from './cinema/timeline'
 import './ui/style.css'
 import './ui/hud.css'
 import './ui/street.css'
@@ -116,10 +117,22 @@ export class Game {
       return
     }
     if (['home', 'pause', 'end'].includes(this.mode)) {
-      const buttons = Array.from(ui.querySelectorAll<HTMLButtonElement>('nav button'))
-      if (code === 'ArrowDown' || code === 'ArrowUp') {
+      if (document.activeElement?.matches('input,select')) return
+      if (['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+        const buttons = Array.from(
+          ui.querySelectorAll<HTMLButtonElement>(
+            'nav button:enabled,.binds button:enabled,.stages button:enabled,article .choice:enabled,.reset',
+          ),
+        )
         const index = buttons.indexOf(document.activeElement as HTMLButtonElement)
-        buttons[(index + (code === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
+        const next = code === 'ArrowDown' || code === 'ArrowLeft'
+        buttons[
+          index < 0
+            ? next
+              ? 0
+              : buttons.length - 1
+            : (index + (next ? 1 : -1) + buttons.length) % buttons.length
+        ]?.focus()
       }
       if (code === 'Enter' && document.activeElement === document.body && this.screen === 'home') {
         this.audio()
@@ -142,6 +155,13 @@ export class Game {
             : document.documentElement.requestFullscreen()
         ).catch(() => {})
         return
+      case 'selectCinema':
+      case 'cinemaCheckpoint':
+        if (!save.stars[parking.id]) return
+        this.level = cinema
+        if (k === 'cinemaCheckpoint') void this.start(true, true)
+        else menus.levels(cinema)
+        return
       case 'selectPark':
       case 'selectStreet':
         if (k === 'selectStreet' && !save.stars[yamit.id]) return
@@ -158,7 +178,9 @@ export class Game {
       case 'restart':
         void this.start(
           k === 'restart',
-          k === 'restart' && this.s?.ended !== 'win' && !!this.s?.mission?.checkpoint,
+          k === 'restart' &&
+            this.s?.ended !== 'win' &&
+            !!(this.s?.mission?.checkpoint || this.s?.theater?.checkpoint),
         )
         return
       case 'continue':
@@ -206,6 +228,8 @@ export class Game {
   }
   modeTo(mode: Mode) {
     this.mode = mode
+    if (mode === 'pause') this.sound.hall?.sync(this.s?.theater?.dialogue.cue, true)
+    if (['loading', 'home', 'end'].includes(mode)) this.sound.hall?.stop()
     if (mode !== 'play')
       this.sound.speech?.sync(mode === 'pause' ? this.s?.mission?.dialogue.cue : undefined, mode === 'pause')
     this.screen = mode
@@ -231,17 +255,33 @@ export class Game {
     this.input.lock()
     ui.className = 'shade'
     ui.innerHTML =
-      '<div id="pop">' + (this.level === parking ? 'מגיעים למרכז…' : 'מכינים את הבריכה…') + '</div>'
+      '<div id="pop">' +
+      (this.level === cinema
+        ? 'מחשיכים את האולם…'
+        : this.level === parking
+          ? 'מגיעים למרכז…'
+          : 'מכינים את הבריכה…') +
+      '</div>'
     try {
       await this.ready
+      if (this.level === cinema) await Promise.all([this.assets.loadStreet(), this.sound.enterHall()])
       if (this.level === parking) await Promise.all([this.assets.loadStreet(), this.sound.speech?.preload()])
       this.s?.dispose()
       this.s = new Session(this.level, this.fx)
       if (this.s.mission && resume && save.checkpoint) restore(this.s.mission, save.checkpoint)
+      if (this.s.theater && resume && save.theater) this.s.theater.restore(save.theater)
       this.stage.load(this.s)
       document.body.className = ''
       ui.className = ''
       ui.innerHTML = ''
+      if (this.s.theater) {
+        document.title = 'עושים פה סדר · אולם 7 · elevenlabs.io'
+        this.cinema = undefined
+        this.modeTo('play')
+        this.hud.show(this.s)
+        if (skip && !this.s.theater.checkpoint) this.s.theater.skip()
+        return
+      }
       if (this.s.mission) {
         document.title = 'עושים פה סדר · מלחמת החניות · elevenlabs.io'
         this.cinema = undefined
@@ -269,7 +309,7 @@ export class Game {
   }
   pause() {
     this.modeTo('pause')
-    menus.pause(!!this.s?.mission?.checkpoint)
+    menus.pause(!!(this.s?.mission?.checkpoint || this.s?.theater?.checkpoint))
   }
   resume() {
     this.modeTo('play')
@@ -284,6 +324,7 @@ export class Game {
       return
     }
     if (!s || this.mode !== 'play') return
+    this.input.keyboardLook(dt)
     const f = this.stage.follow
     const m = s.mission,
       cam = this.stage.cam
@@ -300,7 +341,7 @@ export class Game {
         dt *= 0.32
       }
     }
-    if (!m || (m.mode === 'foot' && m.phase !== 'arrival'))
+    if (!s.theater && (!m || (m.mode === 'foot' && m.phase !== 'arrival')))
       f.update(dt, s.hero, s.living, this.input, s.world, snap)
     if (!f.free) s.step(dt, this.input, f.yaw, f.lock)
     if (m) {
@@ -326,6 +367,10 @@ export class Game {
       } else if (m.mode === 'vehicle' || m.mode === 'transfer')
         m.camera.update(cam, m.player, this.input, s.world, dt, snap, m.fleet, m.mode === 'transfer')
     }
+    if (s.theater?.checkpoint && save.theater !== s.theater.checkpoint) {
+      save.theater = s.theater.checkpoint
+      persist()
+    }
     this.input.flush()
     if (s.ended) {
       this.modeTo('end')
@@ -339,6 +384,15 @@ export class Game {
           }
           save.checkpoint = undefined
         }
+        if (s.theater) {
+          save.results[s.level.id] = {
+            ...s.theater.stats,
+            health: s.hero.hp,
+            stars: s.rating,
+            achievement: +(s.rating === 3),
+          }
+          save.theater = undefined
+        }
         record(s.level.id, s.rating, s.stats.score)
       }
       this.hud.clear()
@@ -351,6 +405,7 @@ export class Game {
     else if (this.s) {
       const frame = ['play', 'intro'].includes(this.mode) ? dt * this.slow : 0
       this.stage.render(this.s, frame, this.time)
+      if (this.s.theater && this.mode === 'play') this.sound.hall?.sync(this.s.theater.dialogue.cue)
       this.sound.camera(this.stage.cam)
       const m = this.s.mission
       if (this.mode === 'play') this.sound.speech?.sync(m?.dialogue.cue)

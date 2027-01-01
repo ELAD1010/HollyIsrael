@@ -1,3 +1,4 @@
+import { hallHud, showHall } from '../cinema/hud'
 import { streetHud, updateStreet } from './streetHud'
 import { Vector3 as V, type PerspectiveCamera } from 'three'
 import { keyLabel } from '../core/input'
@@ -48,6 +49,10 @@ export class HUD {
     ui.className = ''
     ui.innerHTML = ''
     this.clear()
+    if (s.theater) {
+      layer.innerHTML = hallHud
+      return
+    }
     layer.innerHTML = `<div class="hud"><div id="red"></div><div class="meters"><i class="face"></i><div class="lines">
  ${(['Heart', 'Zap', 'Wind'] as const).map((k, i) => '<div class="meter">' + icon(k) + '<i><b id="bar' + i + '"></b></i><em id="value' + i + '"></em></div>').join('')}</div></div>
  <div class="mission"><strong id="wave"></strong><b id="left"></b><span>${s.level.objective}</span></div>
@@ -85,6 +90,7 @@ export class HUD {
     }
   }
   update(s: Session, cam: PerspectiveCamera, dt: number, lock?: Fighter) {
+    if (s.theater) return showHall(s.theater, cam)
     const p = s.hero,
       c = s.combat,
       arr = [p.hp, p.stamina, p.energy]

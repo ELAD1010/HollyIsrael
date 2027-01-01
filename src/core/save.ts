@@ -4,12 +4,21 @@ const key = 'oseem.save.v1'
 export function loadSave() {
   const base = {
     version: 1,
+    theater: undefined as import('../cinema/mission').TheaterSave | undefined,
     checkpoint: undefined as Checkpoint | undefined,
     results: {} as Record<string, Record<string, number>>,
     stars: {} as Record<string, number>,
     best: {} as Record<string, number>,
     settings: {
       quality: 2,
+      reducedFlash: 0,
+      catchScale: 1,
+      audience: 80,
+      filmQuality: 2,
+      particles: 160,
+      light: 1,
+      liquid: 1,
+      post: 1,
       sensitivity: 1,
       distance: 5.6,
       music: 33,
@@ -23,6 +32,7 @@ export function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(key) || 'null')
     if (s?.version === 1) {
+      base.theater = s.theater
       base.checkpoint = s.checkpoint
       Object.assign(base.results, s.results)
       Object.assign(base.settings, s.settings)

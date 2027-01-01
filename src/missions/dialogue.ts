@@ -41,36 +41,40 @@ const pools = {
   hero: ['calm', 'street', 'monaco', 'only', 'country'],
 } satisfies Record<string, LineId[]>
 
-export class Dialogue {
-  cue?: Cue
+export class Script<K extends string> {
+  cue?: { id: K }
+  constructor(
+    readonly script: Record<K, { role: string; words: string; seconds: number }>,
+    readonly cast: Record<string, string>,
+  ) {}
   life = 0
   cool = 0
-  recent: LineId[] = []
-  private pending?: LineId
+  recent: K[] = []
+  private pending?: K
 
   get speaker() {
-    return this.cue ? speakers[lines[this.cue.id].role] : ''
+    return this.cue ? this.cast[this.script[this.cue.id].role] : ''
   }
   get line() {
-    return this.cue ? lines[this.cue.id].words : ''
+    return this.cue ? this.script[this.cue.id].words : ''
   }
   clear() {
     this.cue = this.pending = undefined
     this.life = this.cool = 0
   }
-  say(id: LineId) {
+  say(id: K) {
     this.pending = undefined
     this.cue = { id }
-    this.life = lines[id].seconds
+    this.life = this.script[id].seconds
     this.cool = this.life + 3
   }
-  afterLine(id: LineId) {
+  afterLine(id: K) {
     if (this.cue) this.pending = id
     else this.say(id)
   }
-  bark(role: keyof typeof pools) {
+  random(ids: K[]) {
     if (this.cool > 0) return
-    const choices = pools[role].filter((id) => !this.recent.includes(id))
+    const choices = ids.filter((id) => !this.recent.includes(id))
     if (!choices.length) return
     const id = choices[Math.floor(Math.random() * choices.length)]
     this.recent = [...this.recent.slice(-1), id]
@@ -83,5 +87,14 @@ export class Dialogue {
       this.cue = undefined
       if (this.pending) this.say(this.pending)
     }
+  }
+}
+
+export class Dialogue extends Script<LineId> {
+  constructor() {
+    super(lines, speakers)
+  }
+  bark(role: keyof typeof pools) {
+    this.random(pools[role])
   }
 }

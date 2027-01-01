@@ -1,0 +1,267 @@
+.map .rishon {
+  top: 46%;
+  left: 30%;
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+.map .rishon:disabled {
+  background: #173967;
+  color: #fff;
+}
+.stages button {
+  font-size: 0.84em;
+  flex: 1;
+  padding: 0.55em 0.3em;
+}
+.hallResult .summary {
+  font-size: min(1.8vh, 16px);
+  margin-bottom: 0.8em;
+}
+#hallUI {
+  position: absolute;
+  inset: 0;
+  font-size: clamp(12px, 1.22vw, 22px);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 2px 3px #070716;
+}
+#hallUI [hidden] {
+  display: none !important;
+}
+#hallUI.film {
+  box-shadow:
+    inset 0 6vh #070914,
+    inset 0 -6vh #070914;
+}
+#hallUI > * {
+  position: absolute;
+}
+#hallUI:not(.battle) :is(#ticket7, #strip) {
+  display: none;
+}
+#ticket7,
+#strip,
+#lior,
+#speech7,
+#controls7,
+#info7:not(:empty),
+#incoming {
+  background: #0c1532ed;
+  border: 2px solid #070a1a;
+  box-shadow: 0 0.18em #0007;
+  border-radius: 0.72em;
+  padding: 0.64em 1em;
+}
+#ticket7,
+#strip,
+#lior {
+  top: 3%;
+  display: grid;
+  gap: 0.24em;
+  border-top: 3px solid #ffbe43;
+}
+#ticket7 {
+  left: 2%;
+  width: 16.8em;
+  font-size: 0.84em;
+}
+#strip {
+  right: 2%;
+  text-align: center;
+}
+#strip span,
+#speech7 b,
+#lior,
+#info7 {
+  color: #ffcd57;
+}
+#strip small,
+#ticket7 small {
+  color: #b7dcfb;
+}
+#hallUI meter {
+  height: 0.86em;
+  display: block;
+  width: 100%;
+}
+#hallUI meter::-webkit-meter-bar {
+  background: #374063;
+  border: none;
+}
+#hallUI meter::-webkit-meter-optimum-value {
+  background: #ffaf3b;
+}
+#health7::-webkit-meter-optimum-value {
+  background: #28e49c !important;
+}
+#bossHealth::-webkit-meter-optimum-value {
+  background: #e52950 !important;
+}
+#lior,
+#speech7,
+#controls7,
+#title7,
+#info7,
+#incoming {
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 91vw;
+  text-align: center;
+}
+#lior {
+  width: 29vw;
+  font-size: 1.15em;
+  display: block;
+}
+#lior span {
+  color: #fff;
+  direction: ltr;
+  display: inline-block;
+  margin-inline-start: 1em;
+}
+#speech7 {
+  bottom: 9%;
+  font-size: 1.24em;
+}
+#speech7 b {
+  font-size: 0.81em;
+  margin-inline-end: 1em;
+}
+#controls7 {
+  bottom: 1.9%;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+}
+.film #controls7 {
+  bottom: 0.65%;
+  font-size: 0.76em;
+  box-shadow: none;
+  background: none;
+  border: none;
+}
+#title7 {
+  bottom: 21%;
+  font-size: 3em;
+  font-weight: 950;
+  color: #ffd34a;
+  -webkit-text-stroke: 0.091em #0d1131;
+  paint-order: stroke;
+  text-shadow: 0 0.097em #11152d;
+}
+#info7 {
+  top: 20%;
+  font-size: 1.12em;
+}
+#seatLabels {
+  inset: 0;
+}
+#seatLabels span {
+  position: absolute;
+  translate: -50% -100%;
+  font-size: 0.84em;
+  min-width: 3.25em;
+  white-space: nowrap;
+  text-align: center;
+}
+#seatLabels span:after {
+  content: '';
+  display: block;
+  height: 0.35em;
+  background: linear-gradient(to right, #ff5278 var(--hp), #171429 var(--hp));
+  border: 2px solid #180e22;
+  border-radius: 8px;
+}
+#seatLabels .lock7,
+#seatLabels .fire {
+  padding: 0.21em 0.52em;
+  background: #0d2042;
+  border-radius: 0.42em;
+  color: #5df9af;
+}
+#seatLabels .fire {
+  color: #fff;
+  background: #ad183a;
+}
+#incoming {
+  bottom: 20%;
+  font-size: 1.16em;
+  display: flex;
+  align-items: center;
+  gap: 0.64em;
+  color: #ff9975;
+}
+#incoming.ready7 {
+  color: #57ffac;
+}
+#incoming.perfect7 {
+  color: #ffdc46;
+}
+#incoming b {
+  display: block;
+  width: 1.8em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(currentColor var(--angle), #ffffff34 0);
+  mask: radial-gradient(transparent 44%, black 46%);
+}
+#aim7 {
+  position: absolute;
+  translate: -50% -50%;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  border: 0.16em solid;
+  box-shadow: 0 0 0.29em #08102b;
+  display: grid;
+  place-items: center;
+}
+#aim7:before {
+  content: '';
+  width: 0.3em;
+  height: 0.3em;
+  background: currentColor;
+  border-radius: 50%;
+}
+#black7,
+#theaterFx {
+  inset: 0;
+}
+#theaterFx.wet {
+  box-shadow: inset 0 0 8vw #c23722;
+  background: radial-gradient(ellipse at 4% 63%, #7525079c, transparent 14%);
+}
+#theaterFx.covered {
+  background:
+    radial-gradient(ellipse at 8% 9%, #ffdc79 2%, #fff6c8 8%, transparent 9%),
+    radial-gradient(ellipse at 92% 77%, #ffa337 1%, #ffdf78 10%, transparent 11%),
+    radial-gradient(ellipse at 12% 95%, #ffb649 4%, #fff8ae 11%, transparent 12%);
+  box-shadow: inset 0 0 8vw #ffcd54;
+}
+
+#flare7 {
+  inset: 0;
+  pointer-events: none;
+  backdrop-filter: blur(var(--blur)) saturate(35%);
+  background:
+    radial-gradient(
+      ellipse at var(--x) var(--y),
+      #fff 0%,
+      #faffffef 7%,
+      #cff7ffb0 20%,
+      #b3b7fb48 43%,
+      transparent 70%
+    ),
+    rgba(245, 250, 255, var(--wash));
+}
+#flare7:not([hidden]) ~ #incoming {
+  z-index: 1;
+}
+#hallUI:has(#flare7:not([hidden])) :is(#ticket7, #strip, #lior) {
+  z-index: 1;
+}
+@media (max-width: 1100px) {
+  #hallUI #controls7 {
+    font-size: 0.85em;
+  }
+}

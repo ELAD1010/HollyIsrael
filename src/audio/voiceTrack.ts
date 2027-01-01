@@ -1,10 +1,10 @@
-import { lines, type Cue, type LineId } from '../missions/dialogue'
+import { lines, type LineId } from '../missions/dialogue'
 
 // Follow the visible subtitle once per rendered frame. A cinematic skip advances
 // hundreds of simulation ticks, but should never start any of the skipped lines.
-export class VoiceTrack {
-  readonly clips = new Map<LineId, AudioBuffer>()
-  private cue?: Cue
+export class VoiceTrack<K extends string = LineId> {
+  readonly clips = new Map<K, AudioBuffer>()
+  private cue?: { id: K }
   private playing?: { node: AudioBufferSourceNode; fade: GainNode; start: number }
   private offset = 0
   private paused = false
@@ -12,14 +12,16 @@ export class VoiceTrack {
     private context: AudioContext,
     private output: GainNode,
     private updateMix: () => void,
+    private folder = './assets/audio/parking/',
+    private ids = Object.keys(lines) as K[],
   ) {}
 
   async preload() {
     await Promise.all(
-      (Object.keys(lines) as LineId[]).map(async (id) => {
+      this.ids.map(async (id) => {
         if (this.clips.has(id)) return
         try {
-          const response = await fetch('./assets/audio/parking/' + id + '.mp3', {
+          const response = await fetch(this.folder + id + '.mp3', {
             signal: AbortSignal.timeout(8000),
           })
           if (!response.ok) throw new Error(String(response.status))
@@ -34,7 +36,7 @@ export class VoiceTrack {
   get active() {
     return !!this.playing
   }
-  sync(cue?: Cue, paused = false) {
+  sync(cue?: { id: K }, paused = false) {
     if (cue === this.cue && paused === this.paused) return
     const ctx = this.context,
       now = ctx.currentTime

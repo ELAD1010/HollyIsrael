@@ -135,6 +135,14 @@ export function settings() {
     effects: ['אפקטים', 0, 100, 1],
     ambience: ['צלילי סביבה', 0, 100, 1],
     voices: ['קולות דמויות', 0, 100, 1],
+    reducedFlash: ['הפחתת הבהובים', 0, 1, 1],
+    catchScale: ['הרחבת חלון התפיסה', 1, 2, 0.25],
+    audience: ['קהל באולם בכניסה הבאה', 50, 100, 10],
+    filmQuality: ['חדות ההקרנה', 0, 2, 1],
+    particles: ['כמות חלקיקים', 80, 320, 40],
+    light: ['תאורת מסך דינמית', 0, 1, 1],
+    liquid: ['אפקטים של קולה', 0, 1, 1],
+    post: ['אפקטים של הקרנה', 0, 1, 1],
   } as const
   panel(
     'הגדרות',
@@ -167,14 +175,14 @@ export function settings() {
 export function keys(capture?: Action) {
   panel(
     'מקשים',
-    `<p>${capture ? 'לחצו על מקש חדש או על Esc לביטול' : 'לחצו על מקש כדי להחליף אותו'}</p><div class="binds">${(Object.keys(bindings) as Action[]).map((k) => '<button data-do="key-' + k + '">' + bindings[k][1] + '<kbd>' + (capture === k ? '…' : keyLabel(save.keys[k])) + '</kbd></button>').join('')}</div><button data-do="defaults" class="reset">שחזור ברירות מחדל</button>`,
+    `<p>${capture ? 'לחצו על מקש חדש או על Esc לביטול' : 'ללא עכבר · חצים למבט · Z ו־X לפעולה קלה וכבדה · L למעבר בין מטרות באולם · ‎+/− לתקריב<br>לחצו על מקש כדי להחליף אותו'}</p><div class="binds">${(Object.keys(bindings) as Action[]).map((k) => '<button data-do="key-' + k + '">' + bindings[k][1] + '<kbd>' + (capture === k ? '…' : keyLabel(save.keys[k])) + '</kbd></button>').join('')}</div><button data-do="defaults" class="reset">שחזור ברירות מחדל</button>`,
     'wide',
   )
 }
 export function about() {
   panel(
     'אודות',
-    `<p>עושים פה סדר הוא משחק פעולה סאטירי ישראלי. באתם לתפוס כיסא בבריכה וגיליתם שהכיסאות עפים אליכם.</p><p>כשהכיסא ביד, לחיצה שמאלית מכה בו. כדי לזרוק אותו, כוונו אל יריב ולחצו על מקש הזריקה.</p><p>שרדו שלושה גלים, התחמקו מהכיסאות ועצרו את המתפרעים. בין הגלים חפשו ערכת עזרה ראשונה ומכל גז פלפל.</p><p>הדמויות והאירוע בדיוניים. עיצוב הפארק מבוסס על תמונות מימית 2000 בחולון.</p><p>דיבוב עברי ב״מלחמת החניות״ באדיבות <bdi>elevenlabs.io</bdi> ו־<bdi>Microsoft</bdi>. אפשר לכוון את עוצמת הדיבוב בהגדרות תחת ״קולות דמויות״.</p>`,
+    `<p>עושים פה סדר הוא משחק פעולה סאטירי ישראלי. באתם לתפוס כיסא בבריכה וגיליתם שהכיסאות עפים אליכם.</p><p>כשהכיסא ביד, לחיצה שמאלית מכה בו. כדי לזרוק אותו, כוונו אל יריב ולחצו על מקש הזריקה.</p><p>שרדו שלושה גלים, התחמקו מהכיסאות ועצרו את המתפרעים. בין הגלים חפשו ערכת עזרה ראשונה ומכל גז פלפל.</p><p>הדמויות והאירוע בדיוניים. עיצוב הפארק מבוסס על תמונות מימית 2000 בחולון.</p><p>דיבוב עברי ב״מלחמת החניות״ ובאולם 7 באדיבות <bdi>elevenlabs.io</bdi> ו־<bdi>Microsoft</bdi>. אפשר לכוון את עוצמת הדיבוב בהגדרות תחת ״קולות דמויות״.</p>`,
   )
 }
 function stars(n: number) {
@@ -201,14 +209,42 @@ export function levels(l: LevelDefinition) {
  ]
    .map(([t, x, y]) => '<span style="left:' + x + '%;top:' + y + '%">' + icon('LockKeyhole') + t + '</span>')
    .join('')}
- <button class="marker" data-do="start">${icon('MapPin')} חולון</button></div>
- <article><div class="stages"><button data-do="selectPark" class="${l.finish === 'clear' ? 'current' : ''}">1 · ימית 2000</button><button data-do="selectStreet" class="${l.finish === 'mission' ? 'current' : ''}" ${save.stars.holon ? '' : 'disabled'}>${save.stars.holon ? '' : icon('LockKeyhole')} 2 · מלחמת החניות</button></div><h2>${l.location}</h2><strong>${l.city} • ${l.event}</strong>${stars(save.stars[l.id] || 0)}<p>${l.description}</p>${save.best[l.id] ? '<p>שיא אישי ' + save.best[l.id] + '</p>' : ''}${button('start', 'התחלת משחק', 'Play', true)}${l.finish === 'mission' && save.checkpoint ? button('checkpoint', 'המשך מנקודת השמירה', 'RotateCcw') : ''}${!save.stars.holon ? '<p>סיימו את ימית 2000 כדי לפתוח את שלב 2</p>' : ''}</article></div>`,
+ <button class="marker" data-do="${l.finish === 'cinema' ? 'selectPark' : 'start'}">${icon('MapPin')} חולון</button><button class="marker rishon" data-do="selectCinema" ${save.stars.holon_parking_conflict ? '' : 'disabled'}>${icon(save.stars.holon_parking_conflict ? 'MapPin' : 'LockKeyhole')} ראשון לציון</button></div>
+ <article><div class="stages"><button data-do="selectPark" class="${l.finish === 'clear' ? 'current' : ''}">1 · ימית 2000</button><button data-do="selectStreet" class="${l.finish === 'mission' ? 'current' : ''}" ${save.stars.holon ? '' : 'disabled'}>${save.stars.holon ? '' : icon('LockKeyhole')} 2 · מלחמת החניות</button><button data-do="selectCinema" class="${l.finish === 'cinema' ? 'current' : ''}" ${save.stars.holon_parking_conflict ? '' : 'disabled'}>${save.stars.holon_parking_conflict ? '' : icon('LockKeyhole')} 3 · סינמה סיטי</button></div><h2>${l.location}</h2><strong>${l.city} • ${l.event}</strong>${stars(save.stars[l.id] || 0)}<p>${l.description}</p>${save.best[l.id] ? '<p>שיא אישי ' + save.best[l.id] + '</p>' : ''}${button('start', 'התחלת משחק', 'Play', true)}${l.finish === 'mission' && save.checkpoint ? button('checkpoint', 'המשך מנקודת השמירה', 'RotateCcw') : ''}${l.finish === 'cinema' && save.theater ? button('cinemaCheckpoint', 'המשך מנקודת השמירה', 'RotateCcw') : ''}${l.finish === 'mission' && !save.stars.holon_parking_conflict ? '<p>סיימו את מלחמת החניות כדי לפתוח את אולם 7</p>' : ''}${!save.stars.holon ? '<p>סיימו את ימית 2000 כדי לפתוח את שלב 2</p>' : ''}</article></div>`,
     'wide',
   )
 }
 export function results(s: Session) {
   const w = s.ended === 'win',
     stats = s.stats
+  if (s.theater) {
+    const m = s.theater,
+      d = m.stats
+    const items = [
+      ['מתפרעים שנוטרלו', d.kills],
+      ['התחמקויות מפופקורן', d.dodged],
+      ['כוסות שנתפסו', d.caught],
+      ['תפיסות מושלמות', d.perfect],
+      ['התחמקויות מושלמות', d.perfectDodge],
+      ['פגיעות בהחזרה', d.hits],
+      ['פגיעות בקהל', d.civilians],
+      ['רצף שיא', d.longest],
+      ['חיים שנותרו', s.hero.hp],
+      ['זמן', seconds(d.time)],
+      ['גרגרי פופקורן שבוזבזו', d.popcorn],
+      ['ליטרים של קולה שנשפכו', d.liters.toFixed(1)],
+      ['פעמים שאמרו ששש', m.audience.shush],
+      ['אחוז הסרט שראית', Math.round((d.watch / Math.max(1, d.time)) * 100) + '%'],
+      ['מחיר הקומבו שהלך לפח', '70 ₪'],
+      ['ניקוד סופי', d.score],
+    ]
+    return panel(
+      w ? 'השלב הושלם!' : 'הקולה עליכם!',
+      `<b>שקט, מתחיל הסרט!</b>${w ? stars(s.rating) : ''}${w && s.rating === 3 ? '<strong>★ הסדרן של המדינה</strong>' : ''}<div class="summary">${items.map(([k, v]) => '<label>' + k + '<strong>' + v + '</strong></label>').join('')}</div><nav>${button('restart', w ? 'שחקו שוב' : 'חזרה לנקודת השמירה', 'RotateCcw', true)}${button('home', 'לתפריט', 'House')}</nav>`,
+      'wide result2 hallResult',
+      false,
+    )
+  }
   panel(
     s.mission && w ? 'השלב הושלם!' : w ? 'הסדר הוחזר!' : 'זה לא הלך כמתוכנן...',
     `${s.mission ? `<b>מלחמת החניות</b><p>${w ? 'חניה נמצאה: 1 · עלות החניה: 250 ₪' : s.mission.engineFailure ? 'הרכב הושבת' : 'נסו שוב'}</p>` : ''}${w ? stars(s.rating) : ''}<div class="summary">${[

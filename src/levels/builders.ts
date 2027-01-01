@@ -95,13 +95,13 @@ export class Builders {
     return this.mesh(parent, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z)
   }
   // Bake bespoke meshes once. Batch repeated shapes separately in spatial cells.
-  batch(group: T.Group) {
+  batch(group: T.Group, instance: T.BufferGeometry[] = []) {
     group.updateMatrixWorld()
     const repeated = new Map<string, T.Mesh[]>(),
       unique = new Map<T.Material, T.BufferGeometry[]>()
     group.traverse((o) => {
       if (!(o instanceof T.Mesh)) return
-      if ([this.cube, this.sphere, this.cylinder].includes(o.geometry) && !o.material.map) {
+      if ([this.cube, this.sphere, this.cylinder, ...instance].includes(o.geometry) && !o.material.map) {
         const { x, z } = o.getWorldPosition(new V()),
           key = [o.geometry.id, o.material.id, Math.floor((x + 24) / 48), Math.floor((z + 24) / 48)].join(':')
         if (!repeated.has(key)) repeated.set(key, [])

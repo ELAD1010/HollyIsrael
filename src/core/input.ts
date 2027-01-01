@@ -97,8 +97,26 @@ export class Input implements Controls {
     document.addEventListener('pointerlockerror', () => {})
     window.addEventListener('blur', () => this.reset())
   }
-  held = (k: Action) => this.down.has(this.keys[k])
-  pressed = (k: Action) => this.edges.has(this.keys[k])
+  // Give existing custom bindings priority over laptop shortcuts.
+  shortcut(code: string, keys = this.edges) {
+    return keys.has(code) && !Object.values(this.keys).includes(code)
+  }
+  private matches(k: Action, keys: Set<string>) {
+    return (
+      keys.has(this.keys[k]) ||
+      (k === 'light' && this.shortcut('KeyZ', keys)) ||
+      (k === 'heavy' && this.shortcut('KeyX', keys))
+    )
+  }
+  held = (k: Action) => this.matches(k, this.down)
+  pressed = (k: Action) => this.matches(k, this.edges)
+  keyboardLook(dt: number) {
+    const key = (code: string) => +(this.shortcut(code, this.down) || this.shortcut(code))
+    // Accumulate with the trackpad deltas once per simulation tick.
+    this.dx += (key('ArrowRight') - key('ArrowLeft')) * 780 * dt
+    this.dy += (key('ArrowDown') - key('ArrowUp')) * 535 * dt
+    this.zoom += (key('Minus') - key('Equal')) * 3.6 * dt
+  }
   lock() {
     try {
       this.canvas.requestPointerLock?.()?.catch(() => {})

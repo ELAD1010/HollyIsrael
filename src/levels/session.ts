@@ -9,7 +9,10 @@ import { Physics } from '../physics/world'
 import { Prop, unreserve } from '../physics/props'
 import type { Controls } from '../core/input'
 import type { LevelDefinition } from './definition'
+import { CinemaMission } from '../cinema/mission'
+import type { Input } from '../core/input'
 export class Session {
+  theater?: CinemaMission
   mission?: ParkingMission
   actors: Fighter[] = []
   props: Prop[] = []
@@ -39,7 +42,8 @@ export class Session {
     for (const args of level.objects) this.props.push(new Prop(this.world, ...args))
     this.combat = new Combat(this.hero, this.actors, this.props, this.world, fx, level.friendlyFire)
     this.weapons = new WeaponActions(this.combat)
-    if (level.finish === 'mission') this.mission = new ParkingMission(this)
+    if (level.finish === 'cinema') this.theater = new CinemaMission(this)
+    else if (level.finish === 'mission') this.mission = new ParkingMission(this)
     else this.startWave(0, false)
   }
   get enemies() {
@@ -52,6 +56,7 @@ export class Session {
     return this.combat.stats
   }
   get rating() {
+    if (this.theater) return this.theater.rating
     return this.stats.damage < 45 && this.stats.time < 185 ? 3 : this.stats.damage < 110 ? 2 : 1
   }
   spawn(role: Role, pos: V) {
@@ -89,6 +94,7 @@ export class Session {
     this.hero.energy = Math.min(100, this.hero.energy + 22)
   }
   step(dt: number, keys: Controls, yaw: number, lock?: Fighter) {
+    if (this.theater) return this.theater.tick(dt, keys as Input)
     const p = this.hero,
       c = this.combat
     if (c.stop > 0) {
