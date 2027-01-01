@@ -34,3 +34,11 @@ Rubik is distributed under SIL OFL 1.1 via Fontsource. Lucide icons use the lice
 ## Commercial street
 
 Run `blender --background --factory-startup --python-exit-code 1 --python tools/asset-generation/street.py` from the repository root to rebuild the original street GLBs. The generator shares the mesh helpers in `build.py`. The five car models export separate groups for the body, four doors and four wheels. Runtime pivots, glass, plates, lamps, deformation and smoke live in `src/vehicles/view.ts`. The street uses procedural buildings, canvas signs, instanced parking rows and the existing character rigs. The sounds for horns, the engine, doors, warnings and collisions use the existing Web Audio effects system. The Hebrew subtitles remain available with dialogue volume at zero.
+
+## Cinema City and The Last Traffic Jam
+
+The supplied auditorium references informed the burgundy panels, black walls, balcony, stair lighting, emergency signs, speaker layout and red seating. This is a fictional layout. The building facade uses the sign supplied with the project, and the posters come from the game. Check trademark and asset rights before any public release.
+
+The screen shows scenes staged in the game using the original Yamit water park, chair models, commercial street, cars and cast. The film does not use external film or music footage. With Vite running on 5173, installed Chrome and FFmpeg on PATH, `node tools/render-feature.mjs` renders 864 frames and encodes the silent 960×540 H.264 source. Allow disk space for temporary stills. It rebuilds the source video, while the projector adds the Hebrew titles, final credits and effects at runtime.
+
+The cinema uses locally bundled synthetic Hebrew speech from Microsoft with character-specific processing. The film also uses three existing dialogue clips from the parking scene. The ElevenLabs credit and noncommercial restrictions described above apply to these clips. Generated Web Audio effects provide snack sounds, laughter, applause and other room sounds. The characters use procedural gestures without phoneme-level lip sync.

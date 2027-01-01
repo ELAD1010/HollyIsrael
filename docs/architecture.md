@@ -43,3 +43,13 @@ Define a Role entry in `combat/fighter.ts`, including speed, scale, health, resi
 ## Create a cinematic
 
 Each shot has duration, start and end camera positions, two look targets, two fields of view, a Hebrew title and an optional event. The timeline uses smootherstep for camera motion and a continuous orbit for the handoff. The HUD handles bars, fade and title entrance. Bind custom events to the triggers table on the definition. Use `levels/yamitIntro.ts` as the example. The Holon riot handler expects the first thrower, fourth enemy, first chair and first table. Keep changes idempotent or guard them with elapsed time. Finish must clear reservations and leave a valid first wave even when skipped midway. Test Space and Enter at several points.
+
+## Hall 7
+
+The registry connects Holon parking to `cinema_city_chaos`. The cinema uses the same Session lifecycle, fixed clock, input bindings, score storage, Rapier world, phased mission runner, dialogue queue, audio buses, rigged cast and renderer as the other missions. The third level selects a seated controller and its own camera. Its exterior, concession area and hall share a scene with visibility controlled per shot.
+
+- `cinema/mission.ts` owns objectives, interactions, checkpoint snapshots, the dialogue schedule and resolution of civilian and hostile hits. Checkpoints sit on phase boundaries before an attack starts. Active flights, windups and temporary overlays are cleared at those boundaries.
+- `cinema/encounter.ts` schedules a single windup with queued volleys, a timed supply of cups and gated boss rounds. The end of a round cancels outstanding windups. An XL miss cycles back to normal drinks.
+- `cinema/projectiles.ts` integrates Rapier bodies and tests the projected and actual flight against the same seat and tier layout. The catch clock is in simulation seconds. Cosmetics use a bounded particle pool.
+- `cinema/timeline.ts` wraps a muted local film and ties the texture, lighting metadata and subtitle canvas to the movie clock. The clock survives camera changes and stops during pause. No GPU pixel sampling is needed. The dialogue and film tracks can play at different volumes.
+- `cinema/view.ts`, `decor.ts` and `people.ts` implement the camera, lighting, folding seats, articulated poses and instanced crowd. `seating.ts` defines the aisles, seat assignments, public reaction thresholds and seated movement.

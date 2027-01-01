@@ -7,14 +7,14 @@ Tested locally with Node 22.23.4, Vite 7.3.8, Vitest 4.1.12 and Playwright 1.66.
 |Check|Observed result|
 |---|---|
 |Clean dependency install and audit|Succeeded, no npm advisories reported for the resolved tree|
-|TypeScript and production Vite build|Passed. Static output about 9.8 MB before server compression|
-|Simulation|74 Vitest cases passed, including foot contact and punch alignment on the skeleton, blocked movement, directional dodge buffering, landing momentum, legal hit frames, combo, dodge immunity, blocking, spray cone and occlusion, object reservation and release, flotation, obstacle routing, AI crowd spacing, idle defeat, melee wear and area projectiles|
+|TypeScript and production Vite build|Passed. The cinema package adds about 16.4 MB, including its locally rendered short film|
+|Simulation|91 Vitest cases passed, including foot contact and punch alignment on the skeleton, blocked movement, directional dodge buffering, landing momentum, legal hit frames, combo, dodge immunity, blocking, spray cone and occlusion, object reservation and release, flotation, obstacle routing, AI crowd spacing, idle defeat, melee wear and area projectiles|
 |Chrome interface|Hebrew layout, key rebinding/reset, map, all quality values, cinematic shots, Space/Enter skip, pointer lock, mouse-driven facing, lock-on framing and release, parasol visibility, mouse attack, held spray, E/G chair actions, Tab, pause/resume, defeat/retry, result screen, continue and saved stars on reload|
 |End-to-end encounter|A controller using only abstract movement, targeting, spray and attack inputs cleared all 20 opponents while the game rendered in real time. Game clock 42.87 s, 21 damage taken, seven chairs avoided, best streak 13 and score 14,180. The controller used normal damage and health rules. Human difficulty remains unmeasured.|
 |Six retries|All six snapshots reported 67 renderer geometries, 20 textures and 34 rigid bodies. This check covers resource counts only.|
 |Static preview|Production Chrome loaded local assets and reached gameplay, paused and returned to the menu without page errors, console errors or HTTP errors. No window.game, GUI or developer hotkey panel appeared. The title menu fit the viewport at 1024×768, 1280×720, 1920×1080 and 2560×1080.|
 
-All 13 browser cases passed together, including the knife and car impact tests that reproduced the previous crash. The automated suite uses a development-only handle to observe transitions. The mouse and keyboard exercise freezes AI and briefly positions the player beside a known pickup to isolate interactions. Accelerated tests drive fixed steps directly. The separate real-time controller feeds the normal update loop. The browser checks log any console errors. Rapier compatibility initialization emits a deprecation warning inside the installed package. The supported public init signature takes no arguments.
+The original 14 browser cases passed together, including the knife and car impact tests that reproduced the previous crash. The automated suite uses a development-only handle to observe transitions. The mouse and keyboard exercise freezes AI and briefly positions the player beside a known pickup to isolate interactions. Accelerated tests drive fixed steps directly. The separate real-time controller feeds the normal update loop. The browser checks log any console errors. Rapier compatibility initialization emits a deprecation warning inside the installed package. The supported public init signature takes no arguments.
 
 ## Parking mission
 
@@ -56,3 +56,23 @@ The design target is 60 FPS. One five-second requestAnimationFrame sample during
 
 [Menu](screens/menu.jpg) · [Map](screens/map.jpg) · [Aerial](screens/aerial.jpg) · [Pool](screens/pool.jpg) · [Chair pickup in intro](screens/riot.jpg) · [Hero](screens/hero.jpg) · [Gameplay](screens/game.jpg) · [Carrying a chair](screens/carry.jpg) · [Spray](screens/spray.jpg) · [Final wave](screens/wave-3.jpg) · [Results](screens/win.jpg) · [Defeat](screens/loss.jpg)
 
+
+## Cinema City
+
+The Hall 7 tests cover the 15 internal phase boundaries, including every opening shot group, both tutorials, the forced XL opportunity, missed XL recovery, escort and results. Regressions cover retrieving cups after dodging, losing the first drink thrower before attempting a catch, a blocked hit, the annoyance cap, simulated catch times at 30/60/120 Hz, checkpoints and a skipped victory.
+
+The Chrome run starts with the map locked, loads a profile with two completed events, verifies film playback, the spoken recognition line, turning around, first-person view, pause and restart. A keyboard and mouse counterthrow leads into an accelerated input controller through the boss and the final gag. The run finishes by reopening Yamit. The production check repeats the route to Hall 7 using public controls and verifies its subtitle and tutorial. Both detect console errors. Screenshots were reviewed across the exterior, lobby, movie, catch window, fight, XL finish, usher and results.
+
+While recording the screening in installed Chrome at 1280×720 on a GeForce RTX 3070, requestAnimationFrame averaged about 165 callbacks per second over 18.5 seconds. This measures the screening only. Simulation runs at a fixed step. Recorded video has its own lower frame rate. Performance varies with hardware and quality settings. No human difficulty study was performed.
+
+### Hall 7 regression pass
+
+During an unskipped Chrome run with 100 spectators and a frame-by-frame input controller, the mission reached the results screen with 92 HP, eight opponents neutralized and the XL finisher. No console errors or motion stalls were detected. A separate diagnostic compared 1024×768, 1280×720, 1920×1080 and 2560×1080 with the three film resolutions and 50–100 spectators. Simulation runs finished from each of the four playable seats with both 50 and 100 spectators.
+
+The live run exposed a conversation camera obstructed by the next seat when a dodge overlapped the cut. A 4:3 first-person check also showed cropped projection edges. The new Chrome regression in `tests/cinema.spec.ts` checks the projected vertices from the far seat, records the corrected close-up, then loses, restarts four times and reloads the saved checkpoint. Geometry, texture and rigid-body counts are compared across warmed-up restarts. Unit tests cover releasing a quick Shift and direction chord, clearing the actor's evasive pose and keeping a projectile's launch target fixed during a volley.
+
+### Keyboard and phone flash
+
+At 1366×768 the laptop test in `tests/cinema.spec.ts` uses the keyboard to navigate the map and start Hall 7. It checks both door edges in world space after opening, pans, zooms, dodges, catches a drink, cycles targets twice, aims and throws. The test checks the warning, the phone mesh and the rise and fall of the glare. Five simulation cases cover direct exposure, guarding, ducking, looking away and interrupting the photographer. A separate Chrome check with reduced flashes enabled verified the hidden overlay and inactive flash pulse during exposure.
+
+A fixed-step keyboard controller ran all 15 phases with the new shortcuts, including L for targeting, Z to throw and Q to guard. It reached the results with 92 HP, eight opponents neutralized and the XL finisher. Additional checks covered remapped shortcut priority, camera movement on foot and in the car, and both attacks in Yamit.

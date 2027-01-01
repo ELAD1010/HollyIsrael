@@ -70,6 +70,23 @@ try {
   await page.locator('#cine').waitFor()
   await page.keyboard.press('Enter')
   await page.waitForSelector('#wave')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-do=home]').click()
+  await page.evaluate(() => {
+    const profile = JSON.parse(localStorage.getItem('oseem.save.v1'))
+    profile.stars.holon_parking_conflict = 2
+    localStorage.setItem('oseem.save.v1', JSON.stringify(profile))
+  })
+  await page.reload()
+  await page.locator('[data-do=levels]').click()
+  await page.locator('.stages [data-do=selectCinema]').click()
+  await page.locator('.choice[data-do=start]').click()
+  await page.waitForSelector('#hallUI')
+  await page.keyboard.press('Enter')
+  await page.getByText('רגע, זה לא אני?').waitFor()
+  await page.screenshot({ path: 'test-results/static/cinema.jpg', quality: 90 })
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('#health7')
   console.log('production QA', errors)
   assert.deepEqual(errors, [])
 } finally {
