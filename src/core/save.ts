@@ -1,8 +1,11 @@
+import type { Checkpoint } from '../missions/checkpoint'
 import { defaults } from './input'
 const key = 'oseem.save.v1'
 export function loadSave() {
   const base = {
     version: 1,
+    checkpoint: undefined as Checkpoint | undefined,
+    results: {} as Record<string, Record<string, number>>,
     stars: {} as Record<string, number>,
     best: {} as Record<string, number>,
     settings: {
@@ -20,6 +23,8 @@ export function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(key) || 'null')
     if (s?.version === 1) {
+      base.checkpoint = s.checkpoint
+      Object.assign(base.results, s.results)
       Object.assign(base.settings, s.settings)
       Object.assign(base.keys, s.keys)
       Object.assign(base.stars, s.stars)

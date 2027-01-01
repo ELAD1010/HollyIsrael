@@ -45,7 +45,7 @@ export class Builders {
     m.scale.set(r, h, r)
     return m
   }
-  ball(parent: T.Object3D, c: number, x: number, y: number, z: number, r: number, h = r, d = r) {
+  ball(parent: T.Object3D, c: number | T.Material, x: number, y: number, z: number, r: number, h = r, d = r) {
     const m = this.mesh(parent, this.sphere, c, x, y, z)
     m.scale.set(r, h, d)
     return m

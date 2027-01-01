@@ -1,5 +1,5 @@
 import { Fighter, roles, heading, dir } from '../combat/fighter'
-import { attacks } from '../weapons/registry'
+import { attacks, knifeLight, knifeHeavy, knifeRules } from '../weapons/registry'
 import { Prop, unreserve } from '../physics/props'
 import { CrowdManager, Navigation } from './navigation'
 export function decide(
@@ -70,6 +70,21 @@ export function decide(
     f.face(towards, 0.16)
     return
   }
+  if (f.held?.kind === 'knife') {
+    f.face(towards, 0.32)
+    const big = f.choice % 3 === 2
+    const strike = big ? knifeHeavy : knifeLight
+    if (!clear || distance > strike.range - 0.23) {
+      f.state = 'Chase'
+      walk(p.pos)
+    } else if (f.cool <= 0 && crowd.slot(group)) {
+      f.state = 'MeleeAttack'
+      f.choice++
+      f.swing(strike)
+      f.cool = big ? knifeRules.heavy : knifeRules.light
+    } else f.state = 'Reposition'
+    return
+  }
   if (f.held) {
     f.state = 'CarryWeapon'
     if (!clear || distance > 13.8) {
@@ -101,7 +116,7 @@ export function decide(
   }
   if (f.think <= 0 && distance > 2.4 && f.uses < (ranged ? 4 : 1)) {
     f.think = 1.5
-    if (ranged || heavy || (f.id + f.choice) % 4 === 0) {
+    if (!f.special && (ranged || heavy || (f.id + f.choice) % 4 === 0)) {
       f.state = 'SearchForWeapon'
       const prop = props
         .filter(

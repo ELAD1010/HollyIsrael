@@ -10,7 +10,13 @@ const looks = [
   ['eea767', '241922', 'ffbc05', 'd62973', 'de1556', '382131'],
   ['c27950', '332225', '00b8cf', '1a2555', 'ff7e3d', '36201c'],
   ['f9b481', '292338', '2152b8', 'ff9727', '0a9bff', '392136'],
+  ...Array.from({ length: 2 }, () => ['d58955', '211820', '14151d', '44669a', 'dda537', '321c16']),
+  ['ab633b', '161015', 'bb2244', '242933', 'edb122', '392131'],
+  ['f7bd8c', '703826', '7d39c5', '191829', '8eedcd', '683926'],
+  ['e49e64', '241825', '095249', 'abbeed', 'dd5122', '352025'],
 ]
+const sleeveGeo = new T.SphereGeometry(0.159, 14, 10),
+  sleeveMat = new T.MeshStandardMaterial({ color: 0x14151d })
 const common = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.54, side: T.DoubleSide })
 // Use bind-space grain to keep small material variations fixed on moving limbs.
 common.onBeforeCompile = (program) => {
@@ -54,13 +60,13 @@ function compile(scene: T.Group, index = -1) {
     eyes: index === 0 ? '1474ee' : '512812',
   }
   const skip: Record<string, boolean> = {
-    glasses: ![1, 4, 6].includes(index),
-    chain: ![1, 3, 5, 6].includes(index),
+    glasses: ![1, 4, 6, 7, 10].includes(index),
+    chain: ![1, 3, 5, 6, 7, 8, 9].includes(index),
     patch: index !== 0,
     vest: index !== 0,
     sweep: index !== 0,
-    quiff: ![0, 2, 5].includes(index),
-    beard: ![1, 3, 6].includes(index),
+    quiff: ![0, 2, 5, 10].includes(index),
+    beard: ![1, 3, 6, 9, 11].includes(index),
   }
   scene.updateMatrixWorld()
   scene.traverse((node) => {
@@ -72,6 +78,10 @@ function compile(scene: T.Group, index = -1) {
     const g: T.BufferGeometry = node.geometry.clone().applyMatrix4(node.matrixWorld)
     const m = node.material as T.MeshStandardMaterial
     const color = index >= 0 && colors[m.name] ? new T.Color('#' + colors[m.name]) : m.color
+    if ((index === 7 || index === 8) && part === 'crop') {
+      const a = g.attributes.position
+      for (let i = 0; i < a.count; i++) a.setY(i, 1.78 + (a.getY(i) - 1.78) * 0.92)
+    }
     const n = g.attributes.position.count,
       attr = new Float32Array(3 * n),
       ids = new Uint16Array(4 * n),
@@ -103,7 +113,18 @@ function compile(scene: T.Group, index = -1) {
   })
   return mergeGeometries(list)!
 }
+import { loadCars } from '../vehicles/view'
 export class Assets {
+  streetReady?: Promise<void>
+  loadStreet() {
+    return (this.streetReady ??= Promise.all([
+      loadCars(),
+      ...['cart', 'basket', 'crate', 'barrier', 'scooter', 'box', 'knife', 'cone'].map(async (k) => {
+        const { scene } = await new GLTFLoader().loadAsync('./assets/models/' + k + '.glb')
+        this.models.set(k, compile(scene))
+      }),
+    ]).then(() => {}))
+  }
   models = new Map<string, T.BufferGeometry>()
   async load() {
     const loader = new GLTFLoader()
@@ -143,6 +164,18 @@ export class Assets {
     rig.bind(new T.Skeleton(Object.values(bones)))
     rig.castShadow = true
     rig.frustumCulled = false
+    if (look === 7 || look === 8) {
+      const buzz = new T.Mesh(sleeveGeo, sleeveMat)
+      buzz.position.set(0, 0.324, -0.015)
+      buzz.scale.set(1.3, 0.84, 1.2)
+      bones.head.add(buzz)
+    }
+    if (look === 7 || look === 8)
+      for (const side of ['L', 'R']) {
+        const sleeve = new T.Mesh(sleeveGeo, sleeveMat)
+        sleeve.position.y = -0.025
+        bones['arm' + side].add(sleeve)
+      }
     const can = this.prop('spray')
     can.scale.setScalar(0.78)
     can.position.set(0, -0.04, 0.066)

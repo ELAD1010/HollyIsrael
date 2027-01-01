@@ -50,6 +50,7 @@ export class Prop {
   }
   get available() {
     return (
+      this.kind !== 'scooter' &&
       !this.owner &&
       !this.reserved &&
       !this.source &&
@@ -76,26 +77,34 @@ export class Prop {
   release(target?: V) {
     const f = this.owner
     if (!f) return
-    const aim = target ? target.clone().sub(f.pos).setY(0) : dir(f.yaw)
+    // Disarms and normal drops also release melee weapons, which have no projectile.
+    const projectile = this.weapon.spec.projectile
+    const throwing = !!target && !!projectile
+    const aim = throwing ? target.clone().sub(f.pos).setY(0) : dir(f.yaw)
     const range = Math.min(17, aim.length()),
       forward = aim.normalize()
     this.pos
       .copy(f.pos)
       .addScaledVector(forward, 1.04)
-      .setY(f.pos.y + f.scale * (target ? 2.02 : 1.05))
+      .setY(f.pos.y + f.scale * (throwing ? 2.02 : 1.05))
     if (this.physics.cast(f.pos, this.pos, 0.25) < 1) this.pos.copy(f.pos).setY(2.4)
-    const v = this.weapon.spec.projectile!,
-      speed = f.hero ? v.speed : 11.8
-    const t = Math.max(0.12, (range - 1) / speed)
-    const vel = forward.multiplyScalar(target ? speed : 1.4)
-    vel.y = target ? Math.min(7, Math.max(-3, (1.09 - this.pos.y) / t + v.gravity * t * 0.54)) : 0
+    const vel = forward
+    if (throwing) {
+      const speed = f.hero ? projectile.speed : 11.8
+      const t = Math.max(0.12, (range - 1) / speed)
+      vel.multiplyScalar(speed)
+      vel.y = Math.min(7, Math.max(-3, (1.09 - this.pos.y) / t + projectile.gravity * t * 0.54))
+    } else {
+      vel.multiplyScalar(1.4)
+    }
     this.body.setTranslation(this.pos, true)
     this.body.setRotation(new Quaternion().setFromAxisAngle(new V(0, 1, 0), f.yaw), true)
     this.body.setLinvel(vel, true)
-    this.body.setAngvel({ x: target ? 6 : 1, y: 1, z: target ? 4 : 0 }, true)
+    this.body.setAngvel({ x: throwing ? 6 : 1, y: 1, z: throwing ? 4 : 0 }, true)
     this.body.setEnabled(true)
     this.owner = f.held = undefined
-    if (target) {
+    if (f.slot === 3) f.slot = 1
+    if (throwing) {
       this.source = f
       this.air = 0
       this.near = false
@@ -141,7 +150,7 @@ export class Prop {
       victim = actors.find((a) => a.alive && a.body === b) || victim
     })
     for (const a of actors) {
-      if (!a.alive || a === source) continue
+      if (!a.alive || a.seated || a === source) continue
       const dist = Math.hypot(p.x - a.pos.x, p.z - a.pos.z)
       if (a.hero && dist < 2.3) this.near = true
       if (

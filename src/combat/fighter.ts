@@ -12,7 +12,23 @@ export type Role = keyof typeof roles
 // Metres travelled in a full left/right cycle, before model scaling.
 export const strides = { walk: 1.64, run: 2.78, sprint: 3.56, back: 2.22, strafe: 1.68 }
 export const jumpSpeed = 6.52
+export type VehicleState =
+  | 'SearchForVehicle'
+  | 'ReserveVehicle'
+  | 'ApproachVehicle'
+  | 'OpenVehicleDoor'
+  | 'EnterVehicle'
+  | 'StartEngine'
+  | 'Drive'
+  | 'PrepareVehicleAttack'
+  | 'VehicleAttack'
+  | 'Brake'
+  | 'Reverse'
+  | 'RecoverVehicle'
+  | 'ExitVehicle'
+  | 'ReturnToCombat'
 export type State =
+  | VehicleState
   | 'Idle'
   | 'Patrol'
   | 'Alert'
@@ -63,6 +79,12 @@ export class Fighter {
   target?: Prop
   slot = 1
   state: State = 'Idle'
+  special: '' | 'boss' | 'driver' | 'knife' = ''
+  minimumHP = 0
+  bladeCooldown = 0
+  seated = false
+  steering = 0
+  seatPhase = 0
   motion = 'idle'
   lateral = 0
   longitudinal = 0
@@ -189,6 +211,7 @@ export class Fighter {
     return true
   }
   tick(dt: number) {
+    this.bladeCooldown -= dt
     this.cool -= dt
     this.breath -= dt
     this.immune -= dt
@@ -206,6 +229,9 @@ export class Fighter {
         const last = this.action
         this.action = ''
         this.attack = undefined
+        if (last === 'slash' || last === 'lunge') {
+          if (!this.hit.size) this.act('miss', 0.19)
+        }
         if (last === 'fall') this.act(this.alive ? 'rise' : 'ko', this.alive ? 0.54 : Infinity)
         if (last === 'rise') this.shield = 0.25
       }

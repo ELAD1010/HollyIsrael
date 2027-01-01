@@ -17,6 +17,9 @@ export const bindings = {
   can: ['Digit2', 'מכל פלפל'],
   melee: ['Digit3', 'נשק מוחזק'],
   lock: ['Tab', 'נעילה על יריב'],
+  skip: ['Enter', 'דילוג על סרטון'],
+  camera: ['KeyC', 'מצלמת רכב'],
+  horn: ['KeyH', 'צופר'],
   pause: ['Escape', 'השהיה'],
 }
 export type Action = keyof typeof bindings

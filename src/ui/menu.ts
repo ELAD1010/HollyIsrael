@@ -118,10 +118,10 @@ function panel(title: string, body: string, cls = '', close = true) {
   ui.className = 'shade'
   ui.innerHTML = `<section class="panel ${cls}">${close ? back : ''}<h1>${title}</h1>${body}</section>`
 }
-export function pause() {
+export function pause(checkpoint = false) {
   panel(
-    'הפסקת מים',
-    `<nav>${button('resume', 'המשך', 'Play', true)}${button('restart', 'התחלה מחדש', 'RotateCcw')}${button('settings', 'הגדרות', 'Settings')}${button('keys', 'מקשים', 'Keyboard')}${button('home', 'חזרה לתפריט הראשי', 'House')}</nav>`,
+    'הפסקה',
+    `<nav>${button('resume', 'המשך', 'Play', true)}${button('restart', checkpoint ? 'חזרה לנקודת השמירה' : 'התחלה מחדש', 'RotateCcw')}${button('settings', 'הגדרות', 'Settings')}${button('keys', 'מקשים', 'Keyboard')}${button('home', 'חזרה לתפריט הראשי', 'House')}</nav>`,
     'small',
     false,
   )
@@ -202,7 +202,7 @@ export function levels(l: LevelDefinition) {
    .map(([t, x, y]) => '<span style="left:' + x + '%;top:' + y + '%">' + icon('LockKeyhole') + t + '</span>')
    .join('')}
  <button class="marker" data-do="start">${icon('MapPin')} חולון</button></div>
- <article><h2>${l.location}</h2><strong>${l.city} • ${l.event}</strong>${stars(save.stars[l.id] || 0)}<p>${l.description}</p>${save.best[l.id] ? '<p>שיא אישי ' + save.best[l.id] + '</p>' : ''}${button('start', 'התחלת משחק', 'Play', true)}</article></div>`,
+ <article><div class="stages"><button data-do="selectPark" class="${l.finish === 'clear' ? 'current' : ''}">1 · ימית 2000</button><button data-do="selectStreet" class="${l.finish === 'mission' ? 'current' : ''}" ${save.stars.holon ? '' : 'disabled'}>${save.stars.holon ? '' : icon('LockKeyhole')} 2 · מלחמת החניות</button></div><h2>${l.location}</h2><strong>${l.city} • ${l.event}</strong>${stars(save.stars[l.id] || 0)}<p>${l.description}</p>${save.best[l.id] ? '<p>שיא אישי ' + save.best[l.id] + '</p>' : ''}${button('start', 'התחלת משחק', 'Play', true)}${l.finish === 'mission' && save.checkpoint ? button('checkpoint', 'המשך מנקודת השמירה', 'RotateCcw') : ''}${!save.stars.holon ? '<p>סיימו את ימית 2000 כדי לפתוח את שלב 2</p>' : ''}</article></div>`,
     'wide',
   )
 }
@@ -210,13 +210,21 @@ export function results(s: Session) {
   const w = s.ended === 'win',
     stats = s.stats
   panel(
-    w ? 'הסדר הוחזר!' : 'זה לא הלך כמתוכנן...',
-    `${w ? stars(s.rating) : ''}<div class="summary">${[
+    s.mission && w ? 'השלב הושלם!' : w ? 'הסדר הוחזר!' : 'זה לא הלך כמתוכנן...',
+    `${s.mission ? `<b>מלחמת החניות</b><p>${w ? 'חניה נמצאה: 1 · עלות החניה: 250 ₪' : s.mission.engineFailure ? 'הרכב הושבת' : 'נסו שוב'}</p>` : ''}${w ? stars(s.rating) : ''}<div class="summary">${[
       ['זמן', seconds(stats.time)],
       ['מתפרעים שנעצרו', stats.kills],
       ['נזק שספגתם', stats.damage],
       ['חמיקות מוצלחות', stats.dodges],
-      ['כיסאות שחמקתם מהם', stats.avoided],
+      ...(s.mission
+        ? [
+            ['דיוק בחניה', s.mission.bay.accuracy + '%'],
+            ['חמיקות מרכב', stats.vehicleDodges],
+            ['רכבים שהושבתו', stats.disabled],
+            ['קומבואים', stats.combos],
+            ['חיים שנותרו', s.hero.hp],
+          ]
+        : [['כיסאות שחמקתם מהם', stats.avoided]]),
       ['קומבו שיא', stats.longest],
       ['ניקוד סופי', stats.score],
     ]
@@ -224,7 +232,7 @@ export function results(s: Session) {
       .join(
         '',
       )}</div><nav>${button('restart', w ? 'שחקו שוב' : 'נסה שוב', 'RotateCcw', true)}${button(w ? 'continue' : 'home', w ? 'המשך' : 'חזור לתפריט', w ? 'ChevronLeft' : 'House')}</nav>`,
-    '',
+    s.mission ? 'wide result2' : '',
     false,
   )
 }

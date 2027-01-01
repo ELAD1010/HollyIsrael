@@ -28,6 +28,9 @@ export function strike(
 ): Attack {
   return { animation, damage, range, arc, windup, active, recovery, knockback, cost, sound, effect }
 }
+export const knifeLight = strike('slash', 12, 2.04, 96, 0.55, 0.13, 0.48, 4, 0, 'clack')
+export const knifeHeavy = strike('lunge', 22, 2.42, 92, 0.82, 0.17, 0.84, 9, 0, 'slam')
+export const knifeRules = { light: 1.4, heavy: 2.5, resist: 0.16 }
 export const attacks = {
   left: strike('left', 19, 2.15, 125, 0.115, 0.1, 0.17, 2.4, 6),
   right: strike('right', 23, 2.2, 135, 0.13, 0.105, 0.18, 2.7, 6),
@@ -110,7 +113,7 @@ function add(
     collision,
     status,
     ai,
-    cooldown: a.windup + a.active + a.recovery,
+    cooldown: id === 'knife' ? knifeRules.light : a.windup + a.active + a.recovery,
   })
 }
 add('fists', 'אגרופים', 'unarmed', attacks.left, '')
@@ -127,6 +130,14 @@ add(
   { kind: 'blind', duration: spray.duration },
 )
 export const propData = {
+  knife: ['סכין משחק', 0.42, 0.046, 0.206, 0.17, 12, 16],
+  cart: ['עגלת קניות', 14, 0.59, 0.47, 0.2, 54, 5],
+  basket: ['סל קניות', 1, 0.2, 0.25, 0.23, 20, 3],
+  crate: ['ארגז', 2, 0.19, 0.27, 0.23, 28, 3],
+  barrier: ['מחסום', 8, 0.49, 0.54, 0.17, 42, 4],
+  box: ['קרטון', 1.2, 0.3, 0.32, 0.27, 17, 2],
+  scooter: ['קטנוע', 40, 0.73, 0.59, 0.14, 52, 6],
+  cone: ['קונוס', 1, 0.34, 0.2, 0.36, 18, 3],
   chair: ['כיסא', 4, 0.5, 0.32, 0.3, 44, 3],
   table: ['שולחן', 9, 0.4, 0.58, 0.19, 59, 3],
   ball: ['כדור', 0.58, 0.31, 0.307, 0.86, 11, 20],
@@ -136,6 +147,7 @@ export const propData = {
 } as const
 export type Kind = keyof typeof propData
 for (const id of Object.keys(propData) as Kind[]) {
+  if (id === 'knife') continue
   const [name, , , , , damage, hp] = propData[id]
   add(
     id,
@@ -152,7 +164,7 @@ for (const id of Object.keys(propData) as Kind[]) {
 }
 // Development loadouts use existing pickup proxies. No spawns in Holon.
 add('stick', 'מקל', 'melee', strike('melee', 26, 3, 125, 0.23, 0.15, 0.3, 6, 9), 'bottle', 10)
-add('knife', 'סכין צעצוע', 'melee', strike('melee', 22, 2, 76, 0.13, 0.11, 0.17, 3, 5), 'bottle', 16)
+add('knife', 'סכין צעצוע', 'melee', knifeLight, 'knife', 16)
 add('pistol', 'אקדח קצף', 'ranged', strike('spray', 12, 20, 6, 0.1, 0.1, 0.3, 2, 2), 'spray', 12, {
   speed: 28,
   gravity: 0,

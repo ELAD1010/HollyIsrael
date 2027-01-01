@@ -1,3 +1,4 @@
+import { streetHud, updateStreet } from './streetHud'
 import { Vector3 as V, type PerspectiveCamera } from 'three'
 import { keyLabel } from '../core/input'
 import { save } from '../core/save'
@@ -50,7 +51,7 @@ export class HUD {
     layer.innerHTML = `<div class="hud"><div id="red"></div><div class="meters"><i class="face"></i><div class="lines">
  ${(['Heart', 'Zap', 'Wind'] as const).map((k, i) => '<div class="meter">' + icon(k) + '<i><b id="bar' + i + '"></b></i><em id="value' + i + '"></em></div>').join('')}</div></div>
  <div class="mission"><strong id="wave"></strong><b id="left"></b><span>${s.level.objective}</span></div>
- <div id="score"></div><div id="chain"></div><div id="weapon"></div><div id="pop"></div><div id="prompt"></div><div id="warning"></div><div id="tags"></div></div>`
+ <div id="score"></div><div id="chain"></div><div id="weapon"></div><div id="pop"></div><div id="prompt"></div><div id="warning"></div><div id="tags"></div></div>${s.mission ? streetHud : ''}`
   }
   notify(t: string, life = 1.9) {
     if (get('pop')) {
@@ -119,6 +120,7 @@ export class HUD {
       const object = danger.held || s.props.find((o) => o.source === danger)
       set('warning', 'זהירות! ' + (object?.weapon.spec.name || 'כיסא') + ' בדרך' + side)
     } else set('warning', '')
+    if (s.mission) updateStreet(s, cam)
     let tags = ''
     for (const f of s.living) {
       const warn = (!!f.attack && f.age < f.attack.windup) || f.action === 'wind'

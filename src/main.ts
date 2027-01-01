@@ -1,5 +1,6 @@
 import './ui/style.css'
 import './ui/hud.css'
+import './ui/street.css'
 import R from '@dimforge/rapier3d-compat'
 import { loop } from './core/loop'
 import { Input, defaults, type Action } from './core/input'
@@ -8,6 +9,8 @@ import { Assets } from './rendering/assets'
 import { Stage } from './rendering/stage'
 import { Timeline } from './rendering/cinema'
 import { Session } from './levels/session'
+import { restore } from './missions/checkpoint'
+import { parking } from './levels/parking'
 import { yamit, LevelRegistry } from './levels/yamit'
 import { HUD } from './ui/hud'
 import * as menus from './ui/menu'
@@ -31,6 +34,10 @@ export class Game {
   slow = 1
   debug?: { toggle(): void; update(dt: number): void; open: boolean }
   fx: Feedback = (k, p, n) => {
+    if (this.s?.mission && k === 'impact') {
+      this.stage.follow.shake = 0.39
+      this.s.mission.slowed = 0.31
+    }
     if (this.s && k === 'avoided') this.s.stats.avoided++
     if (k === 'wave' && this.s) this.hud.notify(this.level.waves[n!].label)
     if (k === 'slam' || k === 'hurt') this.stage.follow.shake = k === 'slam' ? 0.113 : 0.068
@@ -135,9 +142,24 @@ export class Game {
             : document.documentElement.requestFullscreen()
         ).catch(() => {})
         return
+      case 'selectPark':
+      case 'selectStreet':
+        if (k === 'selectStreet' && !save.stars[yamit.id]) return
+        this.level = k === 'selectStreet' ? parking : yamit
+        menus.levels(this.level)
+        return
+      case 'checkpoint':
+        if (save.stars[yamit.id] && save.checkpoint) {
+          this.level = parking
+          void this.start(true, true)
+        }
+        return
       case 'start':
       case 'restart':
-        this.start(k === 'restart')
+        void this.start(
+          k === 'restart',
+          k === 'restart' && this.s?.ended !== 'win' && !!this.s?.mission?.checkpoint,
+        )
         return
       case 'continue':
         if (this.level.next && LevelRegistry.has(this.level.next)) {
@@ -190,8 +212,10 @@ export class Game {
     if (['home', 'pause', 'end'].includes(mode)) document.exitPointerLock?.()
   }
   home() {
+    this.level = yamit
     this.modeTo('home')
     this.hud.clear()
+    this.sound.engine(false)
     this.stage.clear()
     this.s?.dispose()
     this.s = undefined
@@ -199,19 +223,29 @@ export class Game {
     document.body.className = 'title'
     menus.home()
   }
-  async start(skip = false) {
+  async start(skip = false, resume = false) {
     this.modeTo('loading')
     this.input.lock()
     ui.className = 'shade'
-    ui.innerHTML = '<div id="pop">מכינים את הבריכה…</div>'
+    ui.innerHTML =
+      '<div id="pop">' + (this.level === parking ? 'מגיעים למרכז…' : 'מכינים את הבריכה…') + '</div>'
     try {
       await this.ready
+      if (this.level === parking) await this.assets.loadStreet()
       this.s?.dispose()
       this.s = new Session(this.level, this.fx)
+      if (this.s.mission && resume && save.checkpoint) restore(this.s.mission, save.checkpoint)
       this.stage.load(this.s)
       document.body.className = ''
       ui.className = ''
       ui.innerHTML = ''
+      if (this.s.mission) {
+        this.cinema = undefined
+        this.modeTo('play')
+        this.hud.show(this.s)
+        if (skip && !this.s.mission.checkpoint) this.s.mission.skip()
+        return
+      }
       this.cinema = new Timeline(this.s, this.stage.cam)
       this.hud.intro()
       this.modeTo('intro')
@@ -231,7 +265,7 @@ export class Game {
   }
   pause() {
     this.modeTo('pause')
-    menus.pause()
+    menus.pause(!!this.s?.mission?.checkpoint)
   }
   resume() {
     this.modeTo('play')
@@ -247,12 +281,62 @@ export class Game {
     }
     if (!s || this.mode !== 'play') return
     const f = this.stage.follow
-    f.update(dt, s.hero, s.enemies, this.input, s.world)
+    const m = s.mission,
+      cam = this.stage.cam
+    const snap = m?.resetCamera
+    if (m) {
+      if (snap) {
+        f.yaw = m.focusYaw
+        f.lock = undefined
+        f.pitch = 0.32
+        m.resetCamera = false
+      }
+      if (m.slowed > 0) {
+        m.slowed -= dt
+        dt *= 0.32
+      }
+    }
+    if (!m || (m.mode === 'foot' && m.phase !== 'arrival'))
+      f.update(dt, s.hero, s.living, this.input, s.world, snap)
     if (!f.free) s.step(dt, this.input, f.yaw, f.lock)
+    if (m) {
+      if (m.checkpoint && save.checkpoint !== m.checkpoint) {
+        save.checkpoint = m.checkpoint
+        persist()
+      }
+      if (m.scene) {
+        cam.position.copy(m.film.eye)
+        cam.lookAt(m.film.aim)
+        cam.fov = m.film.fov
+        cam.updateProjectionMatrix()
+      } else if (m.phase === 'arrival') {
+        const t = m.phases.time
+        if (t < 1.6) {
+          cam.position.set(m.boss.pos.x - 2.2, 2.2, m.boss.pos.z + 2.5)
+          cam.lookAt(m.boss.pos.clone().setY(1.34))
+        } else {
+          const c = m.arrivals[t < 4.5 ? 0 : 1]
+          cam.position.copy(c.local(4.7, 6, 2.89))
+          cam.lookAt(c.pos.clone().setY(0.92))
+        }
+      } else if (m.mode === 'vehicle' || m.mode === 'transfer')
+        m.camera.update(cam, m.player, this.input, s.world, dt, snap, m.fleet, m.mode === 'transfer')
+    }
     this.input.flush()
     if (s.ended) {
       this.modeTo('end')
-      if (s.ended === 'win') record(s.level.id, s.rating, s.stats.score)
+      if (s.ended === 'win') {
+        if (m) {
+          save.results[s.level.id] = {
+            ...s.stats,
+            health: s.hero.hp,
+            accuracy: m.bay.accuracy,
+            stars: s.rating,
+          }
+          save.checkpoint = undefined
+        }
+        record(s.level.id, s.rating, s.stats.score)
+      }
       this.hud.clear()
       menus.results(s)
     }
@@ -264,6 +348,15 @@ export class Game {
       const frame = ['play', 'intro'].includes(this.mode) ? dt * this.slow : 0
       this.stage.render(this.s, frame, this.time)
       this.sound.camera(this.stage.cam)
+      const m = this.s.mission
+      const car = m?.fleet.cars
+        .filter((c) => c.engine && !c.hidden)
+        .sort(
+          (a, b) =>
+            a.pos.distanceToSquared(this.stage.cam.position) -
+            b.pos.distanceToSquared(this.stage.cam.position),
+        )[0]
+      this.sound.engine(!!m, car?.speed, this.mode === 'play' ? car?.pos : undefined, car?.flash)
       if (this.cinema) this.hud.cinema(this.cinema)
       if (this.mode === 'play') this.hud.update(this.s, this.stage.cam, dt, this.stage.follow.lock)
     }

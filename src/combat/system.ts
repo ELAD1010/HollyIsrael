@@ -1,10 +1,21 @@
 import { Vector3 as V } from 'three'
 import type { Physics } from '../physics/world'
 import { Prop, unreserve } from '../physics/props'
-import { attacks, spray } from '../weapons/registry'
+import { attacks, spray, knifeHeavy, knifeLight, knifeRules } from '../weapons/registry'
 import { dir, Fighter, heading, inArc, jumpSpeed, type Feedback } from './fighter'
 import type { Controls } from '../core/input'
-export const newStats = () => ({ time: 0, kills: 0, damage: 0, dodges: 0, avoided: 0, longest: 0, score: 0 })
+export const newStats = () => ({
+  time: 0,
+  kills: 0,
+  damage: 0,
+  dodges: 0,
+  avoided: 0,
+  longest: 0,
+  score: 0,
+  vehicleDodges: 0,
+  disabled: 0,
+  combos: 0,
+})
 export class Combat {
   stats = newStats()
   combo = 0
@@ -35,7 +46,14 @@ export class Combat {
     let best: Fighter | undefined,
       weight = Infinity
     for (const f of this.actors) {
-      if (f.hero || !f.alive || !inArc(p.pos, yaw, f.pos, max, arc) || !this.visible(p.pos, f.pos)) continue
+      if (
+        f.hero ||
+        f.seated ||
+        !f.alive ||
+        !inArc(p.pos, yaw, f.pos, max, arc) ||
+        !this.visible(p.pos, f.pos)
+      )
+        continue
       const w = p.pos.distanceTo(f.pos) + 1.8 * (1 - Math.cos(heading(p.pos, f.pos) - yaw))
       if (w < weight) {
         weight = w
@@ -52,8 +70,10 @@ export class Combat {
     power = 8,
     sound = 'slam',
     effect = 'burst',
+    collision = false,
   ) => {
-    if (!v.alive || source === v || (!this.friendlyFire && source.hero === v.hero)) return
+    if (!v.alive || v.seated || source === v || (!collision && !this.friendlyFire && source.hero === v.hero))
+      return
     if (v.invulnerable || (v.hero && this.invincible)) {
       if (v.hero && v.action === 'dodge' && !v.dodged) {
         v.dodged = true
@@ -62,14 +82,17 @@ export class Combat {
       }
       return
     }
-    const guarded = v.block && v.stamina >= 4 && inArc(v.pos, v.yaw, source.pos, 30, 190)
+    const guarded = !collision && v.block && v.stamina >= 4 && inArc(v.pos, v.yaw, source.pos, 30, 190)
     if (guarded) {
       v.spend(4)
       power *= 0.17
-      damage = Math.ceil(damage * 0.16)
+      const edged = source.held?.kind === 'knife'
+      damage = Math.ceil(damage * (edged ? 0.42 : 0.16))
+      if (edged) v.act('parry', 0.17)
     }
-    if (v.blind > 0) damage = Math.round(damage * 1.36)
-    damage = Math.min(v.hp, damage)
+    if (!collision && v.blind > 0) damage = Math.round(damage * 1.36)
+    damage = Math.min(v.hp - v.minimumHP, damage)
+    if (damage <= 0) return
     v.hp -= damage
     if (v.hero) {
       this.stats.damage += damage
@@ -77,6 +100,7 @@ export class Combat {
       this.fx('hurt', v.pos, damage)
     } else if (source.hero) {
       this.combo++
+      if (this.combo % 3 === 0) this.stats.combos++
       this.window = 2.25
       this.stats.longest = Math.max(this.stats.longest, this.combo)
       this.stats.score += damage * 4 + 10 * this.combo
@@ -88,10 +112,11 @@ export class Combat {
     v.force.copy(vector).multiplyScalar(power * (1 - v.resist))
     if (!v.alive || (!guarded && (power >= 7 || v.role !== 'heavy' || !v.attack))) {
       unreserve(v)
+      const disarmed = v.held?.kind === 'knife'
       v.held?.release()
       if (!v.alive) {
         v.state = 'KnockedOut'
-        v.act('fall', 0.47)
+        v.act('fall', v.special === 'boss' ? 0.86 : 0.47)
         v.body.setEnabled(false)
         if (!v.hero) {
           this.stats.kills++
@@ -101,7 +126,8 @@ export class Combat {
       } else if (power >= 9 && v.role !== 'heavy' && v.blind <= 0) {
         v.knock = 0.85
         v.act('fall', 0.43)
-      } else v.act(power > 5 ? 'stagger' : 'hit', (0.16 + power * 0.025) * (1 - v.resist))
+      } else if (disarmed) v.act('disarm', 0.48)
+      else v.act(power > 5 ? 'stagger' : 'hit', (0.16 + power * 0.025) * (1 - v.resist))
     }
   }
   mist(dt: number) {
@@ -120,6 +146,7 @@ export class Combat {
       if (
         !f.alive ||
         f.hero ||
+        f.seated ||
         f.immune > 0 ||
         f.blind > 0 ||
         !inArc(p.pos, p.yaw, f.pos, spray.range, spray.arc) ||
@@ -225,7 +252,7 @@ export class Combat {
     const speed = p.block ? 2 : firing ? 2.5 : p.held ? 3.84 : sprint ? 8.6 : p.speed
     p.vel.lerp(move.clone().multiplyScalar(speed), 1 - Math.exp(-dt * 26))
     if (p.block) p.motion = 'block'
-    else if (p.held) p.motion = 'carry'
+    else if (p.held) p.motion = p.held.kind === 'knife' ? 'knife' : 'carry'
     else if (!moving) p.motion = 'guard'
     else if (forward < 0) p.motion = 'back'
     else if (forward === 0) p.motion = 'strafe'
@@ -255,6 +282,14 @@ export class Combat {
       return
     }
     if (p.held) {
+      if (p.held.kind === 'knife') {
+        if ((k === 'light' || k === 'heavy') && p.bladeCooldown <= 0) {
+          p.swing(k === 'light' ? knifeLight : knifeHeavy)
+          p.bladeCooldown = k === 'light' ? knifeRules.light : knifeRules.heavy
+          this.fx('whoosh', p.pos)
+        }
+        return
+      }
       if (k === 'light' || k === 'heavy') {
         if (p.swing(attacks.swing)) this.fx('whoosh', p.pos)
         return
@@ -303,7 +338,8 @@ export class Combat {
     if (!a) return
     if (f.age < a.windup && f.age + dt >= a.windup) this.fx('trail', f.pos, f.yaw)
     for (const other of this.actors) {
-      if (!other.alive || other === f || (!this.friendlyFire && f.hero === other.hero)) continue
+      if (!other.alive || other.seated || other === f || (!this.friendlyFire && f.hero === other.hero))
+        continue
       if (
         inArc(f.pos, f.yaw, other.pos, a.range, a.arc) &&
         this.visible(f.pos, other.pos) &&

@@ -9,6 +9,70 @@ export class Sound {
   right = new V()
   lastMist = 0
   lastStep = 0
+  motor?: { osc: OscillatorNode; gain: GainNode; pan: StereoPannerNode }
+  street = false
+  traffic?: { gain: GainNode; pan: StereoPannerNode; filter: BiquadFilterNode }
+  // A filtered noise pass under the engines follows the ambience volume slider.
+  private roadNoise(ctx: AudioContext, enabled: boolean) {
+    if (!this.traffic && enabled && this.noise) {
+      const noise = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner(),
+        filter = ctx.createBiquadFilter()
+      noise.buffer = this.noise
+      noise.loop = true
+      filter.type = 'lowpass'
+      gain.gain.value = 0
+      noise.connect(filter).connect(gain).connect(pan).connect(ctx.destination)
+      noise.start()
+      this.traffic = { gain, pan, filter }
+    }
+    if (!this.traffic) return
+    const t = ctx.currentTime,
+      s = save.settings
+    const swell = Math.pow((1 + Math.cos(0.81 * t)) * 0.5, 4)
+    this.traffic.filter.frequency.setTargetAtTime(300 + swell * 530, t, 0.13)
+    this.traffic.pan.pan.setTargetAtTime(Math.sin(t * 0.81) * 0.73, t, 0.16)
+    this.traffic.gain.gain.setTargetAtTime(
+      enabled && !s.muted ? s.ambience * 0.00076 * (0.37 + swell) : 0,
+      t,
+      0.08,
+    )
+  }
+  engine(enabled: boolean, speed = 0, p?: V, rev = false) {
+    const ctx = this.ctx
+    if (!ctx || !this.gains.effects) return
+    if (enabled || this.street) this.roadNoise(ctx, enabled)
+    if (this.street !== enabled) {
+      this.street = enabled
+      this.volumes()
+    }
+    if (!this.motor && p) {
+      const osc = ctx.createOscillator(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner(),
+        filter = ctx.createBiquadFilter()
+      gain.gain.value = 0
+      osc.type = 'sawtooth'
+      filter.type = 'lowpass'
+      filter.frequency.value = 310
+      osc.connect(filter).connect(gain).connect(pan).connect(this.gains.effects)
+      osc.start()
+      this.motor = { osc, gain, pan }
+    }
+    if (!this.motor) return
+    const { gain, osc, pan } = this.motor,
+      t = ctx.currentTime
+    const offset = p?.clone().sub(this.listener)
+    const rpm = Math.abs(speed)
+    osc.frequency.setTargetAtTime(39 + rpm * 4.55 + (rev ? 38 + Math.sin(t * 11) * 14 : 0), t, 0.09)
+    gain.gain.setTargetAtTime(
+      offset ? (rev ? 0.195 : 0.068 + rpm * 0.005) / Math.max(1, offset.length() / 11) : 0,
+      t,
+      0.065,
+    )
+    pan.pan.setTargetAtTime(offset ? Math.max(-1, Math.min(1, offset.dot(this.right) / 12)) : 0, t, 0.12)
+  }
   async start(music = 'theme', ambience = 'pool') {
     if (this.ctx) {
       await this.ctx.resume()
@@ -45,7 +109,9 @@ export class Sound {
     if (this.ctx)
       for (const k of Object.keys(this.gains) as Channel[])
         this.gains[k].gain.setTargetAtTime(
-          s.muted ? 0 : (s[k] / 100) * (k === 'ambience' ? 3.5 : k === 'music' ? 0.42 : 1),
+          s.muted || (k === 'ambience' && this.street)
+            ? 0
+            : (s[k] / 100) * (k === 'ambience' ? 3.5 : k === 'music' ? 0.42 : 1),
           this.ctx.currentTime,
           0.03,
         )
@@ -92,6 +158,12 @@ export class Sound {
       return
     }
     const effects: Record<string, number[]> = {
+      horn: [412, 395, 0.58, 0.32, 0],
+      crash: [110, 28, 0.65, 0.62, 1250],
+      impact: [83, 22, 0.79, 0.66, 720],
+      ignition: [46, 109, 0.61, 0.37, 396],
+      rev: [68, 201, 0.95, 0.37, 415],
+      door: [102, 36, 0.204, 0.44, 780],
       hit: [167, 48, 0.12, 0.44, 950],
       slam: [134, 36, 0.235, 0.7, 600],
       block: [435, 114, 0.14, 0.24, 2200],
@@ -128,7 +200,7 @@ export class Sound {
     gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
     if (f) {
       const o = c.createOscillator()
-      o.type = voice ? 'sawtooth' : k === 'clack' ? 'square' : 'triangle'
+      o.type = voice ? 'sawtooth' : k === 'clack' || k === 'horn' ? 'square' : 'triangle'
       o.frequency.setValueAtTime(f, t)
       o.frequency.exponentialRampToValueAtTime(end, t + len)
       if (voice) {

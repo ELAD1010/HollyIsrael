@@ -45,6 +45,75 @@ function pose(id: string, u: number) {
   const power = T.MathUtils.smoothstep(u, 0.22, 0.45) * (1 - T.MathUtils.smoothstep(u, 0.52, 0.93)),
     wind = Math.sin(Math.min(1, u / 0.42) * Math.PI)
   switch (id) {
+    case 'knife':
+    case 'slash':
+    case 'lunge': {
+      const heavy = id === 'lunge',
+        rest = id === 'knife'
+      const reach = rest ? 0 : power,
+        load = rest ? 0 : wind
+      dy = -0.105 - 0.118 * load
+      set({
+        chest: [0.18 + reach * (heavy ? 0.43 : 0.21), 0.24 + load * 0.53 - reach * 0.94],
+        head: [-0.19, -0.23 + reach * 0.58],
+        armR: [-0.56 + load * 0.52 - reach * 1.54, 0.33 * reach, 0.43 + load * 0.85 - reach * 0.57],
+        foreR: [-1.09 + 0.89 * reach],
+        handR: [-0.19 - reach * 0.17],
+        armL: [-0.7 + 0.65 * reach, 0, -0.21],
+        foreL: [-1.38],
+      })
+      break
+    }
+    case 'disarm':
+    case 'miss':
+    case 'parry':
+      set({
+        chest: [id === 'miss' ? 0.71 * pop : -0.32 * pop, 0.36 * pop],
+        armR: [-1, 0, 1.34 * pop],
+        armL: [-1.36, 0, -0.56 * pop],
+        foreR: [-0.67],
+      })
+      break
+    case 'phone':
+      set({
+        chest: [0.055, -0.09],
+        head: [-0.04 + 0.09 * a, -0.18, -0.16],
+        armL: [-0.56, 0, -0.28],
+        foreL: [-2.61, 0.2, 0.23],
+        armR: [-0.17 + 0.11 * b, 0, 0.42],
+        foreR: [-0.6],
+      })
+      break
+    case 'taunt':
+    case 'ticket':
+    case 'glasses':
+      set({
+        chest: [0.034, 0.13 * a],
+        head: [id === 'ticket' ? 0.36 : -0.16, 0.12 * a],
+        armR: [id === 'ticket' ? -0.96 : -0.63, 0, 0.19],
+        foreR: [id === 'ticket' ? -1.33 : -2.25, 0.12, -0.24],
+        armL: [-0.69 + 0.59 * b, 0, -0.75],
+        foreL: [-0.83],
+      })
+      break
+    case 'drive':
+    case 'enter': {
+      const sit = id === 'enter' ? u : 1
+      dy = -0.02
+      set({
+        chest: [0.09 + 0.32 * (1 - sit)],
+        head: [-0.08],
+        thighL: [-1.55 * sit],
+        thighR: [-1.55 * sit],
+        shinL: [1.19 * sit],
+        shinR: [1.19 * sit],
+        armL: [-1.14 * sit, 0, 0.18],
+        armR: [-1.14 * sit, 0, -0.18],
+        foreL: [-0.88 * sit],
+        foreR: [-0.88 * sit],
+      })
+      break
+    }
     case 'idle':
     case 'hold':
       set({
@@ -183,17 +252,19 @@ function pose(id: string, u: number) {
         armR: [0.18, 0, pop],
       })
       break
+    case 'bossKO':
     case 'fall':
     case 'ko':
     case 'rise': {
       const t = id === 'rise' ? 1 - u : id === 'ko' ? 1 : u
-      dy = -0.72 * t
+      const lift = id === 'bossKO' ? Math.sin(t * Math.PI) : 0
+      dy = -0.72 * t + 0.82 * lift
       set({
-        hips: [-1.53 * t],
+        hips: [-1.53 * t - 0.56 * lift, 0.59 * lift, -0.37 * lift],
         chest: [0.06],
         head: [0.19],
-        armL: [0, 0, -1.08 * t],
-        armR: [0, 0, 0.9 * t],
+        armL: [-1.07 * lift, 0, -1.08 * t - 1.34 * lift],
+        armR: [-1.26 * lift, 0, 0.9 * t + 1.27 * lift],
         foreL: [-0.23],
         foreR: [-0.41],
         thighL: [0.08],
@@ -216,6 +287,9 @@ function pose(id: string, u: number) {
   }
   if (
     [
+      'knife',
+      'slash',
+      'lunge',
       'guard',
       'block',
       'spray',
@@ -363,7 +437,7 @@ function sideStep(u: number, lateral: number, forward: number, upper: string) {
 }
 const clips = new Map<string, T.AnimationClip>()
 export function clip(id: string, lateral = 0, forward = 0, gait: Fighter['gait'] = '') {
-  const upper = id === 'carry' ? 'hold' : id === 'block' || id === 'spray' ? id : 'guard'
+  const upper = id === 'carry' ? 'hold' : id === 'knife' || id === 'block' || id === 'spray' ? id : 'guard'
   const linear = gait && gait !== 'strafe' ? gait : id === 'walk' ? 'walk' : ''
   const name =
     id === 'dodge'
@@ -415,6 +489,7 @@ export class Animator {
   play(f: Fighter, dt: number) {
     const gait = f.action ? '' : f.gait
     let id = f.action || f.motion
+    if (id === 'fall' && f.special === 'boss' && !f.alive) id = 'bossKO'
     if (!gait && !f.action) {
       if (id === 'carry') id = 'hold'
       else if (id === 'strafe' || id === 'run' || id === 'sprint' || id === 'back') id = 'guard'
@@ -443,7 +518,17 @@ export class Animator {
     this.current!.paused = phase !== undefined
     if (phase !== undefined) this.current!.time = Math.min(0.9999, phase)
     else this.current!.timeScale = id === 'guard' ? 0.61 : id === 'walk' ? 1.16 : 1
+    if (id === 'enter') {
+      this.current!.paused = true
+      this.current!.time = f.seatPhase * 0.999
+    }
     this.mixer.update(dt)
+    if (id === 'drive') {
+      const b = this.mesh.skeleton
+      b.getBoneByName('armL')!.rotation.x = -1.14 + f.steering * 0.29
+      b.getBoneByName('armR')!.rotation.x = -1.14 - f.steering * 0.29
+      b.getBoneByName('head')!.rotation.y = f.steering * 0.28
+    }
   }
   dispose() {
     this.mixer.stopAllAction()

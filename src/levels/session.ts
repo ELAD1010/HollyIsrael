@@ -1,4 +1,5 @@
 import { Vector3 as V } from 'three'
+import { ParkingMission } from '../missions/parkingMission'
 import { WeaponActions } from '../weapons/actions'
 import { Combat } from '../combat/system'
 import { Fighter, heading, type Feedback, type Role } from '../combat/fighter'
@@ -9,6 +10,7 @@ import { Prop, unreserve } from '../physics/props'
 import type { Controls } from '../core/input'
 import type { LevelDefinition } from './definition'
 export class Session {
+  mission?: ParkingMission
   actors: Fighter[] = []
   props: Prop[] = []
   hero: Fighter
@@ -29,7 +31,7 @@ export class Session {
     public level: LevelDefinition,
     public fx: Feedback,
   ) {
-    this.world = new Physics(level.bounds, level.solids, level.pools)
+    this.world = new Physics(level.bounds, level.solids.slice(), level.pools)
     this.nav = new Navigation(this.world)
     this.crowd = new CrowdManager(level.slots)
     this.hero = this.spawn('hero', new V(...level.spawn))
@@ -37,13 +39,14 @@ export class Session {
     for (const args of level.objects) this.props.push(new Prop(this.world, ...args))
     this.combat = new Combat(this.hero, this.actors, this.props, this.world, fx, level.friendlyFire)
     this.weapons = new WeaponActions(this.combat)
-    this.startWave(0, false)
+    if (level.finish === 'mission') this.mission = new ParkingMission(this)
+    else this.startWave(0, false)
   }
   get enemies() {
     return this.actors.slice(1)
   }
   get living() {
-    return this.enemies.filter((e) => e.alive)
+    return this.enemies.filter((e) => e.alive && !e.seated)
   }
   get stats() {
     return this.combat.stats
@@ -101,10 +104,13 @@ export class Session {
       if (this.outro > 1.42) this.ended = p.alive ? 'win' : 'lost'
       return
     }
-    this.panic += dt
+    if (this.mission) {
+      if (!this.mission.before(dt, keys)) return
+    }
+    if (!this.mission?.searching) this.panic += dt
     const group = this.enemies
     for (const f of this.actors) {
-      if (!f.hero && this.freeze) continue
+      if (f.seated || (!f.hero && this.freeze)) continue
       f.lastPos.copy(f.pos)
       f.tick(dt)
       if (!f.alive) {
@@ -112,13 +118,16 @@ export class Session {
         f.state = 'KnockedOut'
       } else if (f.hero) c.control(keys, yaw, dt, lock)
       else {
-        decide(f, p, group, this.props, this.nav, this.crowd)
+        if (!this.mission?.controls(f)) decide(f, p, group, this.props, this.nav, this.crowd)
         if (f.action === 'wind' && f.age === 0) this.fx('quip', f.pos)
-        f.motion =
-          f.blind > 0
+        f.motion = f.block
+          ? 'block'
+          : f.blind > 0
             ? 'blind'
             : f.held
-              ? 'carry'
+              ? f.held.kind === 'knife'
+                ? 'knife'
+                : 'carry'
               : f.vel.lengthSq() > 0.15
                 ? f.vel.length() > 2.6
                   ? 'run'
@@ -142,10 +151,22 @@ export class Session {
     }
     this.crowd.separate(this.actors)
     for (const f of this.actors) {
-      this.world.constrain(f.pos, 0.42 * f.scale)
+      if (f.seated) continue
+      if (this.mission) this.mission.separate(f)
+      else this.world.constrain(f.pos, 0.42 * f.scale)
       if (f.hero || !this.freeze) f.trackSteps(dt, this.fx)
       if (f.alive) f.body.setNextKinematicTranslation({ x: f.pos.x, y: f.pos.y + 0.93, z: f.pos.z })
     }
+    this.physics(dt)
+    if (this.mission) {
+      this.mission.after(dt)
+      return
+    }
+    this.waves(dt, group)
+  }
+  physics(dt: number) {
+    const p = this.hero,
+      c = this.combat
     this.world.world.timestep = dt
     this.world.world.step()
     this.weapons.update(dt)
@@ -157,6 +178,9 @@ export class Session {
         this.fx(drop.type, drop.pos)
         this.pickups.splice(this.pickups.indexOf(drop), 1)
       }
+  }
+  waves(dt: number, group: Fighter[]) {
+    const p = this.hero
     if (!p.alive) return
     if (this.rest > 0) {
       this.rest -= dt

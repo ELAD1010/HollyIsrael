@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Assets } from './assets'
 import { Effects } from './effects'
+import { streetFocus } from './streetVisibility'
+import { Street } from '../levels/street'
+import { MissionView } from './missionView'
 import { Park } from '../levels/park'
 import { Follow } from './camera'
 import { paint } from './summer'
@@ -30,6 +33,7 @@ const red = new T.Mesh(new T.BoxGeometry(0.7, 0.67, 0.44), new T.MeshStandardMat
 type Environment = Pick<Park, 'root' | 'level' | 'update'> & Partial<Pick<Park, 'canopies'>>
 export const environments: Record<string, new (level: Session['level'], assets: Assets) => Environment> = {
   park: Park,
+  street: Street,
 }
 export class Stage {
   skyLight = new T.HemisphereLight(0xe1f1ff, 0xb9c3eb)
@@ -39,6 +43,7 @@ export class Stage {
   sun = new T.DirectionalLight(0xfff0d8)
   follow = new Follow(this.cam)
   effects = new Effects()
+  missionView?: MissionView
   park?: Environment
   actors = new Map<Fighter, ReturnType<Assets['fighter']>>()
   objects = new Map<Prop, T.Mesh>()
@@ -137,6 +142,7 @@ export class Stage {
     this.clear()
     if (this.park?.level !== s.level) {
       if (this.park) {
+        if (this.park instanceof Street) this.park.dispose()
         const shared = new Set(this.assets.models.values())
         this.park.root.traverse((o) => {
           if (o instanceof T.Mesh && !shared.has(o.geometry)) {
@@ -154,10 +160,24 @@ export class Stage {
       this.skyLight.intensity = s.level.lighting.sky
       this.scene.add(this.skyLight)
     }
-    this.follow = new Follow(this.cam, this.park.canopies)
+    if (s.mission) {
+      this.missionView = new MissionView()
+      this.dynamic.add(this.missionView.root)
+    }
+    const street = !!s.mission
+    this.scene.fog = new T.FogExp2(street ? 0xffc592 : 0xc3e8ff, street ? 0.013 : 0.0108)
+    this.sun.color.set(street ? 0xffbf78 : 0xfff0d8)
+    this.skyLight.color.set(street ? 0xffeee5 : 0xe1f1ff)
+    this.sun.position.set(...((street ? [-22, 19, -48] : [-20, 29, 12]) as [number, number, number]))
+    const r = street ? 48 : 23
+    Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: street ? 140 : 82 })
+    this.sun.shadow.camera.updateProjectionMatrix()
+    this.follow = new Follow(this.cam, this.park.canopies, s.mission?.fleet)
   }
   clear() {
     for (const view of this.actors.values()) view.anim.dispose()
+    this.missionView?.dispose()
+    this.missionView = undefined
     this.dynamic.clear()
     this.objects.clear()
     this.actors.clear()
@@ -174,6 +194,11 @@ export class Stage {
       }
     for (const f of s.actors) {
       let view = this.actors.get(f)
+      if (view && view.rig.geometry !== this.assets.models.get('look' + f.look)) {
+        view.anim.dispose()
+        view.rig.removeFromParent()
+        view = undefined
+      }
       if (!view) {
         view = this.assets.fighter(f.look)
         this.dynamic.add(view.rig)
@@ -186,9 +211,12 @@ export class Stage {
       rig.position.copy(f.pos)
       rig.rotation.y = f.yaw
       if (f.hero && !this.follow.free) view.neck.rotation.x = f.alive && !s.outro ? this.follow.lookPitch : 0
-      rig.scale.setScalar(f.scale)
+      rig.scale.setScalar(
+        f.seated ? T.MathUtils.lerp(f.scale, 0.795, f.motion === 'enter' ? f.seatPhase : 1) : f.scale,
+      )
       rig.scale.x *= f.role === 'heavy' ? 1.34 : f.look === 2 ? 0.89 : 1
       const sh = rig.children.at(-1)!
+      sh.visible = !f.seated
       sh.position.y = (0.022 - f.pos.y) / f.scale
       if (f.died > 1.58) rig.position.y -= (f.died - 1.58) * 3
       can.visible = ((!f.action && f.motion === 'spray') || f.slot === 2) && !f.held
@@ -208,6 +236,12 @@ export class Stage {
       if (o.owner) {
         const f = o.owner,
           { bones } = this.actors.get(f)!
+        if (o.kind === 'knife') {
+          bones.handR.getWorldPosition(obj.position)
+          bones.handR.getWorldQuaternion(obj.quaternion)
+          obj.rotateX(-0.45)
+          continue
+        }
         bones.handL.getWorldPosition(obj.position)
         obj.position.lerp(bones.handR.getWorldPosition(new T.Vector3()), 0.5)
         obj.position.y += o.kind === 'chair' ? 0.41 : 0.32
@@ -215,8 +249,12 @@ export class Stage {
       } else {
         obj.position.copy(o.pos)
         obj.quaternion.copy(o.body.rotation())
+        if (o.kind === 'knife') {
+          obj.rotateX(Math.PI / 2)
+          obj.position.add(new T.Vector3(0, 0.25, 0).applyQuaternion(obj.quaternion))
+        }
         const sh = obj.children[0]
-        sh.scale.setScalar(o.kind === 'bottle' ? 0.24 : o.kind === 'ball' ? 0.57 : 0.88)
+        sh.scale.setScalar(o.kind === 'bottle' || o.kind === 'knife' ? 0.24 : o.kind === 'ball' ? 0.57 : 0.88)
         sh.visible = o.pos.y < 1 && !o.wet
         sh.position.set(0, -o.pos.y + 0.008, 0).applyQuaternion(obj.quaternion.clone().invert())
         sh.quaternion.copy(obj.quaternion).invert().multiply(shadow.quaternion)
@@ -253,7 +291,10 @@ export class Stage {
       obj.children[1].position.y = 0.64 + Math.sin(t * 4) * 0.12
       obj.rotation.y = t * 2
     }
+    if (s.mission) this.missionView?.update(s.mission, this)
     this.effects.tick(dt)
+    const onFoot = s.mission?.mode === 'foot' && s.mission.phase !== 'arrival' && !this.follow.free
+    streetFocus(this.cam, onFoot ? s.hero.pos : undefined)
     this.renderer.render(this.scene, this.cam)
   }
 }

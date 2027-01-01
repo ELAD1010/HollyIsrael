@@ -19,3 +19,7 @@ The Sound plugin generated the original 48 s instrumental theme and 22 s water-p
 ## Bundled licenses
 
 Rubik is distributed under SIL OFL 1.1 via Fontsource. Lucide icons use the license in public/licenses/lucide.txt. Three.js uses the MIT license. Rapier JS by Sébastien Crozet and contributors uses Apache 2.0. Copies are included in public/licenses along with lil-gui's development license. The dependency lock records versions.
+
+## Commercial street
+
+Run `blender --background --factory-startup --python-exit-code 1 --python tools/asset-generation/street.py` from the repository root to rebuild the original street GLBs. The generator shares the mesh helpers in `build.py`. The five car models export separate groups for the body, four doors and four wheels. Runtime pivots, glass, plates, lamps, deformation and smoke live in `src/vehicles/view.ts`. The street uses procedural buildings, canvas signs, instanced parking rows and the existing character rigs. The sounds for horns, the engine, doors, warnings and collisions use the existing Web Audio effects system. The story uses written Hebrew subtitles.
