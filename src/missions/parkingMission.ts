@@ -153,7 +153,7 @@ export class ParkingMission {
           objective: 'שלומי חניה פרטית',
           cinematic: true,
           enter: () => {
-            this.dialogue.line = ''
+            this.dialogue.clear()
             this.film.play(showdown(this))
           },
           complete: filmDone,
@@ -185,6 +185,7 @@ export class ParkingMission {
           objective: 'שלומי הובס!',
           cinematic: true,
           enter: () => {
+            this.dialogue.clear()
             this.flash('שלומי הובס!')
             this.film.play(finale(this))
           },
@@ -258,6 +259,7 @@ export class ParkingMission {
     }
     if (this.phase === 'arrival') {
       const skip = keys.pressed('jump') || keys.pressed('skip')
+      if (skip) this.dialogue.clear()
       for (let i = 0; i < (skip ? 1200 : 1) && this.phase === 'arrival'; i++) {
         const frame = skip ? 1 / 60 : dt
         this.s.stats.time += frame
@@ -284,7 +286,7 @@ export class ParkingMission {
       this.dialogue.tick(1 / 60)
       this.movie(1 / 60)
     }
-    this.dialogue.line = ''
+    this.dialogue.clear()
   }
   search(dt: number, keys: Controls) {
     const c = this.player,
@@ -392,7 +394,7 @@ export class ParkingMission {
     this.stand(b, new V(-1.8, 0, 0.5), P / 2)
     this.giveKnife(b)
     this.phone = false
-    this.dialogue.line = ''
+    this.dialogue.clear()
     this.resetView()
     this.navigation()
   }
@@ -419,7 +421,7 @@ export class ParkingMission {
   }
   callFriends() {
     const { s, boss: b } = this
-    this.dialogue.say('שלומי', 'חכו חכו, הנה החברים שלי מגיעים!', 3.6)
+    this.dialogue.say('backup')
     b.held?.release()
     b.action = ''
     b.attack = undefined
@@ -503,7 +505,7 @@ export class ParkingMission {
     }
   }
   group(dt: number) {
-    this.dialogue.bark('החבר׳ה')
+    this.dialogue.bark('friend')
     this.cooldown -= dt
     if (this.attacker?.finished) {
       this.attacker = undefined
@@ -528,7 +530,7 @@ export class ParkingMission {
           this.fleet,
           this.arrivals.filter((c) => c.hp && c.pos.distanceTo(f.pos) < 16),
         )
-        this.dialogue.say('החבר׳ה', 'עזוב, אני מביא את האוטו!')
+        this.dialogue.afterLine('drive')
       }
     }
     this.vehicleFight(dt)
@@ -583,7 +585,7 @@ export class ParkingMission {
       p = this.s.hero,
       t = this.phases.time
     if (!b.alive) return
-    this.dialogue.bark(Math.random() < 0.72 ? 'שלומי' : 'אתם')
+    this.dialogue.bark(Math.random() < 0.72 ? 'shlomi' : 'hero')
     this.comboTime -= dt
     if (b.action || b.blind > 0) return
     if (this.phase === 'rage' && t < 1.4) return
@@ -634,7 +636,7 @@ export class ParkingMission {
     b.look = 8
     b.act('glasses', 1.31)
     this.shades = true
-    this.dialogue.say('שלומי', 'בגלל חניה!!!')
+    this.dialogue.say('rage')
     this.comboTime = 1.5
   }
   controls(f: Fighter) {

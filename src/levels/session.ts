@@ -119,7 +119,7 @@ export class Session {
       } else if (f.hero) c.control(keys, yaw, dt, lock)
       else {
         if (!this.mission?.controls(f)) decide(f, p, group, this.props, this.nav, this.crowd)
-        if (f.action === 'wind' && f.age === 0) this.fx('quip', f.pos)
+        if (!this.mission && f.action === 'wind' && f.age === 0) this.fx('quip', f.pos)
         f.motion = f.block
           ? 'block'
           : f.blind > 0

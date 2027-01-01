@@ -206,12 +206,15 @@ export class Game {
   }
   modeTo(mode: Mode) {
     this.mode = mode
+    if (mode !== 'play')
+      this.sound.speech?.sync(mode === 'pause' ? this.s?.mission?.dialogue.cue : undefined, mode === 'pause')
     this.screen = mode
     this.input.reset()
     this.input.active = mode === 'play'
     if (['home', 'pause', 'end'].includes(mode)) document.exitPointerLock?.()
   }
   home() {
+    document.title = 'עושים פה סדר'
     this.level = yamit
     this.modeTo('home')
     this.hud.clear()
@@ -231,7 +234,7 @@ export class Game {
       '<div id="pop">' + (this.level === parking ? 'מגיעים למרכז…' : 'מכינים את הבריכה…') + '</div>'
     try {
       await this.ready
-      if (this.level === parking) await this.assets.loadStreet()
+      if (this.level === parking) await Promise.all([this.assets.loadStreet(), this.sound.speech?.preload()])
       this.s?.dispose()
       this.s = new Session(this.level, this.fx)
       if (this.s.mission && resume && save.checkpoint) restore(this.s.mission, save.checkpoint)
@@ -240,6 +243,7 @@ export class Game {
       ui.className = ''
       ui.innerHTML = ''
       if (this.s.mission) {
+        document.title = 'עושים פה סדר · מלחמת החניות · elevenlabs.io'
         this.cinema = undefined
         this.modeTo('play')
         this.hud.show(this.s)
@@ -349,6 +353,7 @@ export class Game {
       this.stage.render(this.s, frame, this.time)
       this.sound.camera(this.stage.cam)
       const m = this.s.mission
+      if (this.mode === 'play') this.sound.speech?.sync(m?.dialogue.cue)
       const car = m?.fleet.cars
         .filter((c) => c.engine && !c.hidden)
         .sort(

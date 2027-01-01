@@ -1,7 +1,9 @@
+import { VoiceTrack } from './voiceTrack'
 import { save } from '../core/save'
 import { Vector3 as V, PerspectiveCamera } from 'three'
 type Channel = 'music' | 'ambience' | 'effects' | 'voices'
 export class Sound {
+  speech?: VoiceTrack
   ctx?: AudioContext
   gains = {} as Record<Channel, GainNode>
   noise?: AudioBuffer
@@ -86,6 +88,7 @@ export class Sound {
       const gain = (this.gains[k] = ctx.createGain())
       gain.connect(ctx.destination)
     }
+    this.speech = new VoiceTrack(ctx, this.gains.voices, () => this.volumes())
     this.volumes()
     await Promise.all(
       (
@@ -106,12 +109,12 @@ export class Sound {
   }
   volumes() {
     const s = save.settings
+    const talking = this.speech?.active && s.voices > 0
+    const mix = { ambience: 3.5, music: talking ? 0.17 : 0.42, effects: talking ? 0.68 : 1, voices: 1 }
     if (this.ctx)
       for (const k of Object.keys(this.gains) as Channel[])
         this.gains[k].gain.setTargetAtTime(
-          s.muted || (k === 'ambience' && this.street)
-            ? 0
-            : (s[k] / 100) * (k === 'ambience' ? 3.5 : k === 'music' ? 0.42 : 1),
+          s.muted || (k === 'ambience' && this.street) ? 0 : (s[k] / 100) * mix[k],
           this.ctx.currentTime,
           0.03,
         )

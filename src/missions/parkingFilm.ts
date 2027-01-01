@@ -1,5 +1,6 @@
 import { Vector3 as V, MathUtils as M } from 'three'
 import { heading, type Fighter } from '../combat/fighter'
+import { lines } from './dialogue'
 import type { ParkingMission } from './parkingMission'
 import { Transfer } from '../vehicles/driving'
 import type { Point } from '../levels/definition'
@@ -86,7 +87,7 @@ export function opening(m: ParkingMission): Shot[] {
     },
     {
       seconds: 3.7,
-      start: () => m.dialogue.say('אתם', 'כבר עשרים דקות אני מסתובב פה... מה ביקשתי, חניה?', 3.6),
+      start: () => m.dialogue.say('search'),
       frame: (u) => {
         road(0.4 + 0.22 * u)
         v.view(c.local(0.94 - u * 0.56, 2.29, 1.43), c.local(0.42, 0.19, 1.13), 33)
@@ -117,6 +118,7 @@ export function argument(m: ParkingMission): Shot[] {
   let exit: Transfer,
     from = new V(),
     other = new V()
+  const protest = 4.6 - lines.mine.seconds - 0.04
   const across = (u: number, who: Fighter) =>
     v.view([who.pos.x + (who === p ? -3 : 3), 1.61, who.pos.z + 1.5 - u], who.pos.clone().setY(1.42), 41)
   return [
@@ -162,13 +164,13 @@ export function argument(m: ParkingMission): Shot[] {
           f.gait = ''
           f.motion = 'taunt'
         }
-        if (t >= 2.06 && t - dt < 2.06) d.say('שלומי', 'אח שלי, מה אתה עושה?! זאת החניה שלי!', 2.5)
+        if (t >= protest && t - dt < protest) d.say('mine')
         v.view(f.pos.clone().add(new V(-4 + 6 * u, 1.83, -2.7)), f.pos.clone().setY(1.25), 48)
       },
     },
     {
-      seconds: 2.75,
-      start: () => d.say('אתם', 'מה זאת אומרת שלך? יש עליה את השם שלך בטאבו?', 2.73),
+      seconds: lines.deed.seconds + 0.04,
+      start: () => d.say('deed'),
       frame: (u) => across(u, p),
     },
     {
@@ -177,13 +179,13 @@ export function argument(m: ParkingMission): Shot[] {
         m.giveKnife(f)
         f.motion = 'knife'
         s.fx('equip', f.pos)
-        d.say('שלומי', 'אתה יודע עם מי אתה מתעסק בכלל?!', 2.6)
+        d.say('threat')
       },
       frame: (u) => across(u, f),
     },
     {
-      seconds: 2.12,
-      start: () => d.say('אתם', 'וואלה, רק רציתי לקנות חלב.', 2.1),
+      seconds: lines.milk.seconds + 0.04,
+      start: () => d.say('milk'),
       frame: (u) => across(u, p),
     },
     {
@@ -191,7 +193,7 @@ export function argument(m: ParkingMission): Shot[] {
       start: () => {
         m.phone = true
         f.motion = 'phone'
-        d.say('שלומי', 'איפה אתם? בואו מהר למרכז, יש פה אחד שעושה בעיות!', 3.54)
+        d.say('phone')
       },
       frame: (u) => across(u, f),
     },
@@ -264,7 +266,7 @@ export function finale(m: ParkingMission): Shot[] {
     },
     {
       seconds: Math.max(3.8, length / 3),
-      start: () => d.say('אתם', 'סוף סוף אפשר ללכת לקנות חלב.', 3.2),
+      start: () => d.say('relief'),
       frame: (u) => {
         let dist = length * u
         for (let i = 1; i < route.length; i++) {
@@ -296,7 +298,7 @@ export function finale(m: ParkingMission): Shot[] {
         m.ticket = false
         p.motion = 'ticket'
         p.yaw = Math.PI - 0.54
-        d.say('אתם', 'מה?! מאתיים חמישים שקל?!', 3.1)
+        d.say('fine')
       },
       frame: (u) =>
         v.view(

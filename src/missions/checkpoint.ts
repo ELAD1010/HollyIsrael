@@ -106,6 +106,6 @@ export function restore(m: ParkingMission, data: Checkpoint) {
   s.pickups = data.pickups.map((k) => ({ type: k.type, pos: new V(...k.pos) }))
   if (data.id === 'argument') m.phases.go('argument')
   else m.navigation()
-  if (data.id === 'arrival') m.dialogue.say('שלומי', 'חכו חכו, הנה החברים שלי מגיעים!', 3.6)
+  if (data.id === 'arrival') m.dialogue.say('backup')
   m.flash('חזרה לנקודת השמירה')
 }

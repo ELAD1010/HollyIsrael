@@ -14,7 +14,18 @@ The Blender script builds custom lofted and swept meshes, named regions, materia
 
 ## Sound
 
-The Sound plugin generated the original 48 s instrumental theme and 22 s water-park ambience. The game uses local MP3s encoded with FFmpeg and libmp3lame quality 2. The browser loops them as separate Web Audio buffers. The remaining cues and nonverbal chatter are synthesized in src/audio/sound.ts.
+The Sound plugin generated the original 48 s instrumental theme and 22 s water-park ambience. The game uses local MP3s encoded with FFmpeg and libmp3lame quality 2. The browser loops them as separate Web Audio buffers. The nonverbal chatter at the water park and the remaining effects are synthesized in src/audio/sound.ts.
+
+### Parking dialogue
+
+|Role|Voice|Lines|
+|---|---|---:|
+|Protagonist|Bill, elevenlabs.io|10|
+|Shlomi|Brian, elevenlabs.io|11|
+|Friend|Murph, elevenlabs.io|3|
+|Driver|Microsoft Avri, he-IL|1|
+
+The game uses edited Hebrew performances. The protagonist's reply about the land registry combines two readings to correct the masculine pronunciation. Shlomi's pitch was lowered and his voice equalized for a rougher sound. The clips were trimmed, levelled and encoded as mono MP3s. The ElevenLabs recordings were created without a signed-in account for this noncommercial build. Include elevenlabs.io in the title when publishing these recordings. See [ElevenLabs publication guidance](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform). Review redistribution and commercial rights for all voices before release.
 
 ## Bundled licenses
 
@@ -22,4 +33,4 @@ Rubik is distributed under SIL OFL 1.1 via Fontsource. Lucide icons use the lice
 
 ## Commercial street
 
-Run `blender --background --factory-startup --python-exit-code 1 --python tools/asset-generation/street.py` from the repository root to rebuild the original street GLBs. The generator shares the mesh helpers in `build.py`. The five car models export separate groups for the body, four doors and four wheels. Runtime pivots, glass, plates, lamps, deformation and smoke live in `src/vehicles/view.ts`. The street uses procedural buildings, canvas signs, instanced parking rows and the existing character rigs. The sounds for horns, the engine, doors, warnings and collisions use the existing Web Audio effects system. The story uses written Hebrew subtitles.
+Run `blender --background --factory-startup --python-exit-code 1 --python tools/asset-generation/street.py` from the repository root to rebuild the original street GLBs. The generator shares the mesh helpers in `build.py`. The five car models export separate groups for the body, four doors and four wheels. Runtime pivots, glass, plates, lamps, deformation and smoke live in `src/vehicles/view.ts`. The street uses procedural buildings, canvas signs, instanced parking rows and the existing character rigs. The sounds for horns, the engine, doors, warnings and collisions use the existing Web Audio effects system. The Hebrew subtitles remain available with dialogue volume at zero.

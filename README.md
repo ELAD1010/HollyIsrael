@@ -15,6 +15,12 @@ npm run dev
 
 Open the URL printed by Vite. Choose **התחלת משחק** or open **בחירת שלב** and select **חולון**. Space or Enter skips the flyover. The first user gesture enables sound. If the browser declines pointer lock, click inside the canvas. Esc opens the pause menu. Settings, bindings, best score and stars are stored locally per browser origin.
 
+## Hebrew voice acting
+
+The parking mission ships with 25 pre-rendered Hebrew lines across four speaking roles. The **קולות דמויות** setting controls dialogue. Pausing holds the current line, and skipping a film clears it. Playback uses bundled audio and requires no speech service or API key.
+
+This is a noncommercial development build. Three voices were generated on [elevenlabs.io](https://elevenlabs.io) without signing in. For publication see [ElevenLabs attribution and commercial use](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform) and [voice credits](docs/art.md). Check the necessary rights before distribution.
+
 ## Play
 
 |Input|Action|
