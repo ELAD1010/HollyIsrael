@@ -11,6 +11,7 @@ export const roles = {
 export type Role = keyof typeof roles
 // Metres travelled in a full left/right cycle, before model scaling.
 export const strides = { walk: 1.64, run: 2.78, sprint: 3.56, back: 2.22, strafe: 1.68 }
+export const pickupContact = 0.5
 export const jumpSpeed = 6.52
 export type VehicleState =
   | 'SearchForVehicle'
@@ -81,7 +82,6 @@ export class Fighter {
   state: State = 'Idle'
   special: '' | 'boss' | 'driver' | 'knife' = ''
   minimumHP = 0
-  bladeCooldown = 0
   seated = false
   steering = 0
   seatPhase = 0
@@ -211,7 +211,6 @@ export class Fighter {
     return true
   }
   tick(dt: number) {
-    this.bladeCooldown -= dt
     this.cool -= dt
     this.breath -= dt
     this.immune -= dt

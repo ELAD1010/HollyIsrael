@@ -1,6 +1,8 @@
 import { AnimationMixer, Bone, Vector3 } from 'three'
 import { expect, test } from 'vitest'
-import { clip, joints } from '../src/rendering/animation'
+import { clip, joints, strikePhase } from '../src/rendering/animation'
+import { Fighter, pickupContact } from '../src/combat/fighter'
+import { attacks, playerSlash, playerLunge } from '../src/weapons/registry'
 
 function rig(sequence: ReturnType<typeof clip>) {
   const root = new Bone()
@@ -57,4 +59,42 @@ test.each(['block', 'spray', 'carry'])('%s keeps the upper pose while stepping f
   expect(start.y).toBeCloseTo(joints.footR[2])
   expect(end.y).toBeCloseTo(start.y)
   expect(arm.angleTo(bones.armR.quaternion)).toBeLessThan(0.001)
+})
+
+test.each([
+  attacks.left,
+  attacks.right,
+  attacks.upper,
+  attacks.heavy,
+  attacks.kick,
+  attacks.swing,
+  playerSlash,
+  playerLunge,
+])('$animation motion follows contact and recovery', (attack) => {
+  const f = new Fighter(0, 'hero', new Vector3(), 0)
+  f.swing(attack)
+  expect(strikePhase(f)).toBe(0)
+  f.age = attack.windup
+  expect(strikePhase(f)).toBeCloseTo(0.45)
+  f.age += attack.active
+  expect(strikePhase(f)).toBeCloseTo(0.59)
+  f.age = f.duration
+  expect(strikePhase(f)).toBeCloseTo(1)
+})
+test.each([
+  ['pickup', 'hold'],
+  ['pickupKnife', 'knife'],
+])('%s rises directly into %s', (id, stance) => {
+  const pickup = rig(clip(id))
+  const hand = () => pickup.bones.handR.getWorldPosition(new Vector3())
+  pickup.mixer.setTime(0)
+  const start = hand()
+  pickup.mixer.setTime(pickupContact)
+  const low = hand()
+  expect(low.y).toBeLessThan(start.y - 0.5)
+  expect(low.z).toBeGreaterThan(0.4)
+  pickup.mixer.setTime(0.999)
+  const rest = rig(clip(stance))
+  rest.mixer.setTime(0)
+  expect(hand().distanceTo(rest.bones.handR.getWorldPosition(new Vector3()))).toBeLessThan(0.04)
 })

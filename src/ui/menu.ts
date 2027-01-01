@@ -26,6 +26,28 @@ import {
   TriangleAlert,
   Wind,
   HandFist,
+  Footprints,
+  ChevronsUp,
+  Hand,
+  ArrowUp,
+  ArrowDown,
+  RotateCw,
+  Camera,
+  Crosshair,
+  MoveHorizontal,
+  Armchair,
+  CupSoda,
+  Popcorn,
+  Eye,
+  LogOut,
+  LogIn,
+  CircleStop,
+  Megaphone,
+  Smartphone,
+  FastForward,
+  ArrowUpRight,
+  Move,
+  CircleGauge,
 } from 'lucide'
 import { bindings, keyLabel, type Action } from '../core/input'
 import { save } from '../core/save'
@@ -59,6 +81,28 @@ const icons = {
   TriangleAlert,
   Wind,
   HandFist,
+  Footprints,
+  ChevronsUp,
+  Hand,
+  ArrowUp,
+  ArrowDown,
+  RotateCw,
+  Camera,
+  Crosshair,
+  MoveHorizontal,
+  Armchair,
+  CupSoda,
+  Popcorn,
+  Eye,
+  LogOut,
+  LogIn,
+  CircleStop,
+  Megaphone,
+  Smartphone,
+  FastForward,
+  ArrowUpRight,
+  Move,
+  CircleGauge,
 }
 type Icon = keyof typeof icons
 export const icon = (k: Icon) =>
@@ -81,10 +125,14 @@ export const seconds = (t: number) => Math.floor(t / 60) + ':' + String(Math.flo
 function button(id: string, title: string, k: Icon, main = false) {
   return `<button class="choice ${main ? 'primary' : ''}" data-do="${id}"><b>${icon(k)}<span>${title}</span></b></button>`
 }
+const touch = () => document.documentElement.classList.contains('touch')
+const controls = () =>
+  touch() ? button('keys', 'שליטה במגע', 'Smartphone') : button('keys', 'מקשים', 'Keyboard')
 export function utilities() {
   const el = document.querySelector('#utils')
   if (el)
     el.innerHTML = `<button class="square" data-do="sound" title="${save.settings.muted ? 'הפעלת שמע' : 'השתקה'}">${icon(save.settings.muted ? 'VolumeX' : 'Volume2')}</button><button class="square" data-do="full" title="מסך מלא">${icon(document.fullscreenElement ? 'Minimize' : 'Maximize')}</button>`
+  if (!document.fullscreenEnabled) el?.querySelector('[data-do="full"]')?.remove()
 }
 const logo = `<div class="logo" role="img" aria-label="עושים פה סדר">
 <svg viewBox="0 0 540 307" aria-hidden="true">
@@ -108,7 +156,7 @@ export function home() {
  ${button('start', 'התחלת משחק', 'Play', true)}
  ${button('levels', 'בחירת שלב', 'Map')}
  ${button('settings', 'הגדרות', 'Settings')}
- ${button('keys', 'מקשים', 'Keyboard')}
+ ${controls()}
  ${button('about', 'אודות', 'Info')}</nav></section>
  <div class="place">${icon('MapPin')} ימית 2000, חולון</div>`
   utilities()
@@ -121,7 +169,7 @@ function panel(title: string, body: string, cls = '', close = true) {
 export function pause(checkpoint = false) {
   panel(
     'הפסקה',
-    `<nav>${button('resume', 'המשך', 'Play', true)}${button('restart', checkpoint ? 'חזרה לנקודת השמירה' : 'התחלה מחדש', 'RotateCcw')}${button('settings', 'הגדרות', 'Settings')}${button('keys', 'מקשים', 'Keyboard')}${button('home', 'חזרה לתפריט הראשי', 'House')}</nav>`,
+    `<nav>${button('resume', 'המשך', 'Play', true)}${button('restart', checkpoint ? 'חזרה לנקודת השמירה' : 'התחלה מחדש', 'RotateCcw')}${button('settings', 'הגדרות', 'Settings')}${controls()}${button('home', 'חזרה לתפריט הראשי', 'House')}</nav>`,
     'small',
     false,
   )
@@ -129,7 +177,8 @@ export function pause(checkpoint = false) {
 export function settings() {
   const options = ['נמוכה', 'בינונית', 'גבוהה', 'מרבית']
   const fields = {
-    sensitivity: ['רגישות עכבר', 0.25, 2.5, 0.05],
+    touchOpacity: ['אטימות כפתורי המגע', 35, 100, 1],
+    sensitivity: [touch() ? 'רגישות המבט' : 'רגישות עכבר', 0.25, 2.5, 0.05],
     distance: ['מרחק מצלמה', 3, 10, 0.1],
     music: ['מוזיקה', 0, 100, 1],
     effects: ['אפקטים', 0, 100, 1],
@@ -150,6 +199,7 @@ export function settings() {
       Object.keys(fields) as (keyof typeof fields)[]
     )
       .map((k) => {
+        if (k === 'touchOpacity' && !touch()) return ''
         const [name, min, max, step] = fields[k]
         return (
           '<label>' +
@@ -173,6 +223,17 @@ export function settings() {
   )
 }
 export function keys(capture?: Action) {
+  if (touch() && !capture)
+    return panel(
+      'שליטה במגע',
+      `<div class="gesture-guide">
+  <p>${icon('Move')}<span><b>תנועה ומבט</b> גררו משמאל למטה לתנועה, עד הקצה לריצה. גררו בשטח הפנוי כדי להסתכל סביב.</span></p>
+  <p>${icon('HandFist')}<span><b>קרב</b> הקישו ברצף לשילוב מכות. החזיקו את המגן להגנה או את התרסיס לריסוס. התקרבו לחפץ כדי להרים אותו.</span></p>
+  <p>${icon('CircleGauge')}<span><b>נהיגה</b> היגוי משמאל ודוושות מימין. החזיקו את הבלם לנסיעה לאחור. עצרו כדי לצאת מהרכב.</span></p>
+  <p>${icon('CupSoda')}<span><b>קולנוע</b> הטו לצד לחמיקה או למטה להתכופפות. לחצו על מעבר תוך כדי הטיה להחלפת מושב. תפסו בירוק, החזיקו לטעינה ושחררו לזריקה. אפשר לגרור לכיוון או לבחור מטרה.</span></p>
+  </div>`,
+    )
+
   panel(
     'מקשים',
     `<p>${capture ? 'לחצו על מקש חדש או על Esc לביטול' : 'ללא עכבר · חצים למבט · Z ו־X לפעולה קלה וכבדה · L למעבר בין מטרות באולם · ‎+/− לתקריב<br>לחצו על מקש כדי להחליף אותו'}</p><div class="binds">${(Object.keys(bindings) as Action[]).map((k) => '<button data-do="key-' + k + '">' + bindings[k][1] + '<kbd>' + (capture === k ? '…' : keyLabel(save.keys[k])) + '</kbd></button>').join('')}</div><button data-do="defaults" class="reset">שחזור ברירות מחדל</button>`,
@@ -182,7 +243,7 @@ export function keys(capture?: Action) {
 export function about() {
   panel(
     'אודות',
-    `<p>עושים פה סדר הוא משחק פעולה סאטירי ישראלי. באתם לתפוס כיסא בבריכה וגיליתם שהכיסאות עפים אליכם.</p><p>כשהכיסא ביד, לחיצה שמאלית מכה בו. כדי לזרוק אותו, כוונו אל יריב ולחצו על מקש הזריקה.</p><p>שרדו שלושה גלים, התחמקו מהכיסאות ועצרו את המתפרעים. בין הגלים חפשו ערכת עזרה ראשונה ומכל גז פלפל.</p><p>הדמויות והאירוע בדיוניים. עיצוב הפארק מבוסס על תמונות מימית 2000 בחולון.</p><p>דיבוב עברי ב״מלחמת החניות״ ובאולם 7 באדיבות <bdi>elevenlabs.io</bdi> ו־<bdi>Microsoft</bdi>. אפשר לכוון את עוצמת הדיבוב בהגדרות תחת ״קולות דמויות״.</p>`,
+    `<p>עושים פה סדר הוא משחק פעולה סאטירי ישראלי. באתם לתפוס כיסא בבריכה וגיליתם שהכיסאות עפים אליכם.</p><p>${touch() ? 'כשהכיסא ביד, לחצו על תקיפה כדי להכות בו או כוונו ליריב ולחצו על זריקה.' : 'כשהכיסא ביד, לחיצה שמאלית מכה בו. כדי לזרוק אותו, כוונו אל יריב ולחצו על מקש הזריקה.'}</p><p>שרדו שלושה גלים, התחמקו מהכיסאות ועצרו את המתפרעים. בין הגלים חפשו ערכת עזרה ראשונה ומכל גז פלפל.</p><p>הדמויות והאירוע בדיוניים. עיצוב הפארק מבוסס על תמונות מימית 2000 בחולון.</p><p>דיבוב עברי ב״מלחמת החניות״ ובאולם 7 באדיבות <bdi>elevenlabs.io</bdi> ו־<bdi>Microsoft</bdi>. אפשר לכוון את עוצמת הדיבוב בהגדרות תחת ״קולות דמויות״.</p>`,
   )
 }
 function stars(n: number) {

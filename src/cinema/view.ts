@@ -45,9 +45,9 @@ class CinemaCombatCamera {
     else if (phase === 'settle' && t < 6.9)
       close(p.pos.clone().add(new V(0, 1.21, 0)), 2.14 - t * 0.19, 0.82, -2.55, 42)
     else if ((phase === 'argue' && t > 1.52) || phase === 'intro') {
-      const hero = phase === 'argue' && (t < 3.24 || (t > 7.78 && t < 11.43))
-      const f = t < 7.78 && phase === 'argue' ? m.foes[2] : m.boss
-      if (phase === 'argue' && t > 6.79 && t < 7.82)
+      const hero = phase === 'argue' && (t < 2.98 || (t > 7.3 && t < 10.55))
+      const f = t < 7.3 && phase === 'argue' ? m.foes[2] : m.boss
+      if (phase === 'argue' && t > 6.44 && t < 7.32)
         close(m.foes[4].center.add(new V(0, 0.08, 0)), -1.31, 0.43, -2.15, 38)
       else if (hero) close(p.center.add(new V(0, 0.03, 0)), 0.67, 0.72, 1.54, 42)
       else
@@ -67,7 +67,7 @@ class CinemaCombatCamera {
           new V(-7.9, 6.24, 23.65).lerp(m.usher.clone().add(new V(0, 1.1, 0)), M.smoothstep(t, 1, 3.4)),
           57,
         )
-      else if (t > 7.8 && t < 11.4) close(m.boss.center, 1.26, 0.25, -2.8)
+      else if (t > 6.7 && t < 9.86) close(m.boss.center, 1.26, 0.25, -2.8)
       else close(m.usher.clone().add(new V(0, 1.28, 0)), 2.5, 0.52, -1.94)
     } else if (phase === 'exit') {
       shot(new V(6.25 - t * 0.26, 9.15, 9.65 + t * 0.55), new V(-2, 5.56, 19.75), 59)
@@ -107,7 +107,7 @@ class CinemaCombatCamera {
         const y = lens.y + ((projection.y - 0.46 - lens.y) * focusDistance) / (lens.z - projection.z)
         at.x += weight * (x - p.pos.x)
         at.y += weight * (y - (p.pos.y + 1.25 + 8 * Math.tan(0.242)))
-        const fit = 2 * Math.atan((1.17 * Math.tan((right - left) / 2)) / c.aspect)
+        const fit = 2 * Math.atan((1.17 * c.zoom * Math.tan((right - left) / 2)) / c.aspect)
         screenFov = Math.max(screenFov, M.radToDeg(fit))
       }
       if (isScreen) {

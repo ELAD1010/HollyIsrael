@@ -10,7 +10,7 @@ export class VoiceTrack<K extends string = LineId> {
   private paused = false
   constructor(
     private context: AudioContext,
-    private output: GainNode,
+    private output: AudioNode,
     private updateMix: () => void,
     private folder = './assets/audio/parking/',
     private ids = Object.keys(lines) as K[],

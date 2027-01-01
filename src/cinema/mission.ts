@@ -200,7 +200,7 @@ export class CinemaMission {
         },
         argue: scene(
           'נא לשמור על השקט',
-          14.95,
+          13.64,
           'popcorn',
           () => {
             this.player.settle()
@@ -210,17 +210,17 @@ export class CinemaMission {
             this.shots.clear()
           },
           (dt) => {
-            if (at(3.28, dt)) {
+            if (at(3.02, dt)) {
               say('buy')
-              this.foes[2].set('TalkLoudly', 4.1)
+              this.foes[2].set('TalkLoudly', 3.4)
             }
-            if (at(6.6, dt)) {
+            if (at(6.4, dt)) {
               this.fx('laugh', this.boss.pos)
               this.foes[1].set('Laugh', 1.45)
               this.foes[4].set('UsePhone', 2.2)
             }
-            if (at(7.83, dt)) say('safari')
-            if (at(12.2, dt)) {
+            if (at(7.36, dt)) say('safari')
+            if (at(11.14, dt)) {
               say('pop')
               this.boss.set('TauntPlayer', 3, 'bucket')
             }
@@ -277,7 +277,7 @@ export class CinemaMission {
         ),
         usher: scene(
           'הסדרן הגיע',
-          13.7,
+          12.2,
           'exit',
           () => {
             this.fx('door', this.usher)
@@ -289,8 +289,8 @@ export class CinemaMission {
           },
           (dt) => {
             if (at(1.45, dt)) say('out')
-            if (at(7.84, dt)) say('innocent')
-            if (at(11.6, dt)) say('yes')
+            if (at(6.8, dt)) say('innocent')
+            if (at(9.97, dt)) say('yes')
           },
         ),
         exit: {
@@ -307,7 +307,7 @@ export class CinemaMission {
           },
           tick: (dt) => {
             if (at(1.55, dt)) say('take')
-            if (at(4.15, dt)) say('go')
+            if (at(3.8, dt)) say('go')
           },
           complete: () => this.time > 6 && this.foes.every((f) => !f.way.length) && !this.usherPath.length,
         },
@@ -370,7 +370,7 @@ export class CinemaMission {
   }
   get objective() {
     if (this.held && this.battle) return 'החזירו להם את הקולה'
-    if (this.phase === 'cola' && this.returned && !this.gotIt) return 'עכשיו תפסו עם E'
+    if (this.phase === 'cola' && this.returned && !this.gotIt) return 'עכשיו תפסו את הכוס'
     return this.phases.active.objective
   }
   get outside() {
@@ -565,7 +565,7 @@ export class CinemaMission {
       return
     }
     if (k.dx || k.dy || !p.rear) this.keyboardTarget = undefined
-    if (k.shortcut?.('KeyL')) {
+    if (k.shortcut?.('KeyL') || k.touchEdges?.has('target')) {
       const choices = this.targets
       if (!p.rear) p.face(true)
       const previous = this.keyboardTarget ? choices.indexOf(this.keyboardTarget) : -1
@@ -596,7 +596,7 @@ export class CinemaMission {
       const d = this.nearby
       this.held = { kind: d.kind, perfect: false, special: false }
       this.drops.splice(this.drops.indexOf(d), 1)
-      p.act('grab', 0.42)
+      p.act('grab', 0.34)
       this.fx('ice', p.pos)
     }
     if (p.protect) this.splat = Math.max(0, this.splat - dt * 3.6)
@@ -784,7 +784,7 @@ export class CinemaMission {
         this.fx('laugh', source.pos)
       }
       if (this.phase === 'cola' || this.phase === 'popcorn')
-        this.notice(cup ? 'לחצו E כשהטבעת ירוקה' : 'נסו A או D לפני הפגיעה')
+        this.notice(cup ? 'תפסו כשהטבעת ירוקה' : 'נטו הצידה לפני הפגיעה')
       return true
     }
     if (blocked || f.left < -0.31) {

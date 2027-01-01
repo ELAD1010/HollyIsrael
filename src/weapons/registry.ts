@@ -31,13 +31,16 @@ export function strike(
 export const knifeLight = strike('slash', 12, 2.04, 96, 0.55, 0.13, 0.48, 4, 0, 'clack')
 export const knifeHeavy = strike('lunge', 22, 2.42, 92, 0.82, 0.17, 0.84, 9, 0, 'slam')
 export const knifeRules = { light: 1.4, heavy: 2.5, resist: 0.16 }
+// Player attacks use the action itself as the cooldown. Enemy knives retain their longer tells.
+export const playerSlash = { ...knifeLight, windup: 0.155, active: 0.105, recovery: 0.22 }
+export const playerLunge = { ...knifeHeavy, windup: 0.26, active: 0.14, recovery: 0.34 }
 export const attacks = {
-  left: strike('left', 19, 2.15, 125, 0.115, 0.1, 0.17, 2.4, 6),
-  right: strike('right', 23, 2.2, 135, 0.13, 0.105, 0.18, 2.7, 6),
-  upper: strike('upper', 39, 2.45, 145, 0.18, 0.14, 0.32, 10, 10, 'slam'),
-  heavy: strike('heavy', 45, 2.55, 143, 0.285, 0.145, 0.35, 11, 15, 'slam'),
-  swing: strike('melee', 35, 2.97, 160, 0.3, 0.18, 0.36, 8, 14, 'clack'),
-  kick: strike('kick', 34, 2.75, 153, 0.225, 0.14, 0.31, 9, 12, 'slam'),
+  left: strike('left', 19, 2.15, 125, 0.095, 0.08, 0.105, 2.4, 6),
+  right: strike('right', 23, 2.2, 135, 0.11, 0.08, 0.11, 2.7, 6),
+  upper: strike('upper', 39, 2.45, 145, 0.145, 0.105, 0.225, 10, 10, 'slam'),
+  heavy: strike('heavy', 45, 2.55, 143, 0.23, 0.12, 0.27, 11, 15, 'slam'),
+  swing: strike('melee', 35, 2.97, 160, 0.245, 0.15, 0.275, 8, 14, 'clack'),
+  kick: strike('kick', 34, 2.75, 153, 0.185, 0.12, 0.24, 9, 12, 'slam'),
   jab: strike('right', 7, 1.87, 94, 0.42, 0.12, 0.46, 3, 0),
   boot: strike('kick', 10, 2.05, 106, 0.56, 0.13, 0.55, 6, 0),
   smash: strike('heavy', 17, 2.25, 125, 0.71, 0.16, 0.62, 10, 0, 'slam'),

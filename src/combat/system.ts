@@ -1,8 +1,8 @@
 import { Vector3 as V } from 'three'
 import type { Physics } from '../physics/world'
 import { Prop, unreserve } from '../physics/props'
-import { attacks, spray, knifeHeavy, knifeLight, knifeRules } from '../weapons/registry'
-import { dir, Fighter, heading, inArc, jumpSpeed, type Feedback } from './fighter'
+import { attacks, spray, playerLunge, playerSlash } from '../weapons/registry'
+import { dir, Fighter, heading, inArc, jumpSpeed, pickupContact, type Feedback } from './fighter'
 import type { Controls } from '../core/input'
 export const newStats = () => ({
   time: 0,
@@ -22,8 +22,9 @@ export class Combat {
   window = 0
   chain = 0
   chainTime = 0
-  buffer = ''
-  expires = 0
+  private buffer = ''
+  private expires = 0
+  private queuedUpper = false
   dodgeWindow = 0
   private dodgeSide = 0
   private dodgeForward = 0
@@ -111,6 +112,11 @@ export class Combat {
     this.stop = Math.max(this.stop, power >= 8 ? 0.057 : 0.025)
     v.force.copy(vector).multiplyScalar(power * (1 - v.resist))
     if (!v.alive || (!guarded && (power >= 7 || v.role !== 'heavy' || !v.attack))) {
+      if (v.hero) {
+        this.buffer = ''
+        this.queuedUpper = false
+        this.chain = 0
+      }
       unreserve(v)
       const disarmed = v.held?.kind === 'knife'
       v.held?.release()
@@ -175,9 +181,15 @@ export class Combat {
     }
     for (const k of ['light', 'heavy', 'kick', 'throw', 'use'] as const)
       if (keys.pressed(k)) {
+        // Only the first jab can bank two taps. An alternate move replaces both.
+        this.queuedUpper =
+          k === 'light' && p.attack === attacks.left && this.buffer === 'light' && this.expires > 0
         this.buffer = k
-        const chain = k === 'light' && p.attack && p.age >= p.attack.windup
-        this.expires = chain ? Math.max(0.245, p.duration - p.age + 0.04) : 0.245
+        const link = p.attack === attacks.left || p.attack === attacks.right
+        const follow = k === 'light' || k === 'heavy' || k === 'kick'
+        const committed = link || (p.attack && p.age >= p.attack.windup) || p.action === 'pickup'
+        this.expires =
+          committed && (follow || k === 'throw') ? Math.max(0.245, p.duration - p.age + 0.04) : 0.245
       }
   }
   control(keys: Controls, yaw: number, dt: number, lock?: Fighter) {
@@ -199,9 +211,9 @@ export class Combat {
     p.lateral = right
     p.longitudinal = forward
     const move = dir(yaw)
-      .multiplyScalar(forward)
-      .addScaledVector(dir(yaw - Math.PI / 2), right)
-      .normalize()
+      .multiplyScalar(keys.stick?.y ?? forward)
+      .addScaledVector(dir(yaw - Math.PI / 2), keys.stick?.x ?? right)
+      .clampLength(0, 1)
     const moving = forward !== 0 || right !== 0
     const firing = keys.held('spray') || (p.slot === 2 && keys.held('light'))
     this.near = undefined
@@ -236,7 +248,12 @@ export class Combat {
         p.vel.setLength(2.2 + 10.7 * Math.sin(Math.PI * p.phase))
       } else if (p.action === 'land') {
         p.vel.lerp(move.multiplyScalar(p.vel.length()), 1 - Math.exp(-dt * 18))
-      } else p.vel.copy(move).multiplyScalar(p.attack ? 1.14 : 0)
+      } else if (p.attack) {
+        // Regain movement as the striking limb returns to guard.
+        const recovery = Math.max(0, 1 - (p.duration - p.age) / p.attack.recovery)
+        const speed = p.held ? 3.84 : p.speed
+        p.vel.copy(move).multiplyScalar(1.14 + (speed - 1.14) * recovery * recovery)
+      } else p.vel.setScalar(0)
       return
     }
     if (keys.pressed('can') || keys.pressed('fists') || keys.pressed('melee')) {
@@ -276,16 +293,15 @@ export class Combat {
         p.held.release()
         p.slot = 1
       } else if (this.near?.reserve(p)) {
-        p.act('pickup', 0.4)
+        p.act('pickup', 0.32)
         p.vel.setScalar(0)
       }
       return
     }
     if (p.held) {
       if (p.held.kind === 'knife') {
-        if ((k === 'light' || k === 'heavy') && p.bladeCooldown <= 0) {
-          p.swing(k === 'light' ? knifeLight : knifeHeavy)
-          p.bladeCooldown = k === 'light' ? knifeRules.light : knifeRules.heavy
+        if (k === 'light' || k === 'heavy') {
+          p.swing(k === 'light' ? playerSlash : playerLunge)
           this.fx('whoosh', p.pos)
         }
         return
@@ -295,7 +311,7 @@ export class Combat {
         return
       }
       if (k !== 'throw' || !p.spend(p.held.weapon.spec.attack.cost)) return
-      p.act('throw', 0.54)
+      p.act('throw', 0.46)
       return
     }
     if (k === 'throw') return
@@ -312,11 +328,16 @@ export class Combat {
     const close = this.target(p.yaw, 1.26, a.arc)
     p.force.addScaledVector(dir(p.yaw), close ? 0.5 : 3.5)
     this.chain = k === 'light' ? (this.chain + 1) % 3 : 0
+    if (this.queuedUpper && a === attacks.right) {
+      this.buffer = 'light'
+      this.expires = p.duration + 0.04
+    }
+    this.queuedUpper = false
     this.chainTime = 0.98
     this.fx('whoosh', p.pos)
   }
   resolve(f: Fighter, dt: number) {
-    if (f.action === 'pickup' && f.phase >= 0.61 && f.target) {
+    if (f.action === 'pickup' && f.phase >= pickupContact && f.target) {
       if (f.target.attach(f)) {
         this.fx('equip', f.pos)
         if (f.hero) f.slot = 3
@@ -336,7 +357,7 @@ export class Combat {
     }
     const a = f.attack
     if (!a) return
-    if (f.age < a.windup && f.age + dt >= a.windup) this.fx('trail', f.pos, f.yaw)
+    if (f.age >= a.windup && f.age - dt < a.windup) this.fx('trail', f.pos, f.yaw)
     for (const other of this.actors) {
       if (!other.alive || other.seated || other === f || (!this.friendlyFire && f.hero === other.hero))
         continue

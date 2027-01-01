@@ -16,6 +16,7 @@ export const streetHud = `
 <div id="boss"><b>שלומי חניה פרטית</b> <em id="bossValue"></em><div><i id="blood"></i></div><div id="carBar"><i id="durability"></i></div></div>
 <div id="sub"><span id="portrait"></span><section><b id="speaker"></b><div id="words"></div></section></div>`
 export function updateStreet(s: Session, cam: PerspectiveCamera) {
+  const touch = document.documentElement.classList.contains('touch')
   const m = s.mission!,
     d = m.dialogue,
     c = m.player,
@@ -57,13 +58,17 @@ export function updateStreet(s: Session, cam: PerspectiveCamera) {
     m.searching
       ? drive
         ? m.phase === 'park'
-          ? (m.bay.feedback || 'היכנסו למסגרת הירוקה') +
+          ? ((touch
+              ? m.bay.feedback.replace(/ עם [SD]/, '').replace('עם מקש הרווח', 'עם כפתור העצירה')
+              : m.bay.feedback) || 'היכנסו למסגרת הירוקה') +
             (m.bay.dwell ? ' ' + Math.floor((m.bay.dwell / m.bay.hold) * 100) + '%' : '')
           : m.departing > 0
             ? 'מאטים כדי לתת לרכב האדום לצאת'
             : 'המשיכו ישר לאורך הרחוב'
         : m.canEnter
-          ? 'לחצו E כדי להיכנס לרכב'
+          ? touch
+            ? 'לחצו על כניסה לרכב'
+            : 'לחצו E כדי להיכנס לרכב'
           : 'חזרו לדלת הנהג'
       : '',
   )

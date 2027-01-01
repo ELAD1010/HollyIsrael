@@ -36,6 +36,7 @@ export const keyLabel = (k: string) =>
     }) as Record<string, string>
   )[k] || k.replace(/^(Key|Digit)/, '')
 export interface Controls {
+  stick?: { x: number; y: number }
   held: (a: Action) => boolean
   pressed: (a: Action) => boolean
 }
@@ -43,6 +44,9 @@ export class Input implements Controls {
   keys: Keys
   down = new Set<string>()
   edges = new Set<string>()
+  stick?: { x: number; y: number }
+  touchDown = new Set<Action>()
+  touchEdges = new Set<Action | 'target'>()
   dx = 0
   dy = 0
   zoom = 0
@@ -108,8 +112,8 @@ export class Input implements Controls {
       (k === 'heavy' && this.shortcut('KeyX', keys))
     )
   }
-  held = (k: Action) => this.matches(k, this.down)
-  pressed = (k: Action) => this.matches(k, this.edges)
+  held = (k: Action) => this.touchDown.has(k) || this.matches(k, this.down)
+  pressed = (k: Action) => this.touchEdges.has(k) || this.matches(k, this.edges)
   keyboardLook(dt: number) {
     const key = (code: string) => +(this.shortcut(code, this.down) || this.shortcut(code))
     // Accumulate with the trackpad deltas once per simulation tick.
@@ -118,6 +122,7 @@ export class Input implements Controls {
     this.zoom += (key('Minus') - key('Equal')) * 3.6 * dt
   }
   lock() {
+    if (document.documentElement.classList.contains('touch')) return
     try {
       this.canvas.requestPointerLock?.()?.catch(() => {})
     } catch {
@@ -126,10 +131,13 @@ export class Input implements Controls {
   }
   flush() {
     this.edges.clear()
+    this.touchEdges.clear()
     this.dx = this.dy = this.zoom = 0
   }
   reset() {
     this.flush()
     this.down.clear()
+    this.touchDown.clear()
+    this.stick = undefined
   }
 }

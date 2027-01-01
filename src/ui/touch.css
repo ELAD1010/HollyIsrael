@@ -1,0 +1,691 @@
+/* Keep controls outside notches and the system swipe area in either orientation. */
+html.touch {
+  --l: max(12px, env(safe-area-inset-left));
+  --r: max(12px, env(safe-area-inset-right));
+  --t: max(9px, env(safe-area-inset-top));
+  --b: max(12px, 3.8vh, env(safe-area-inset-bottom));
+  --d: clamp(46px, min(13.4vh, 7.5vw), 66px);
+  --d: clamp(46px, min(13.4dvh, 7.5vw), 66px);
+  --lane: calc(100vw - 8.15 * var(--d) - 2 * max(var(--l), var(--r)));
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+.touch #stage,
+#touch {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#touch {
+  position: fixed;
+  inset: 0;
+  font-size: var(--d);
+  direction: ltr;
+}
+#touch button:not([hidden]),
+#joystick:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#touch button,
+#joystick {
+  position: absolute;
+  opacity: var(--opacity);
+  border-radius: 50%;
+  border: 1.6px solid #effbffb8;
+  box-shadow:
+    0 0 0 2px #03132f70,
+    inset 0 1px 3px #fff3,
+    0 3px 7px #0003;
+}
+#touch button {
+  width: 1em;
+  height: 1em;
+  background: linear-gradient(155deg, #174677e6, #031530ef 75%);
+  flex-direction: column;
+  gap: 0.035em;
+  font-weight: 700;
+  text-shadow: 0 1px 2px var(--ink);
+  transition:
+    transform 65ms ease,
+    opacity 70ms;
+}
+#touch button:hover {
+  filter: none;
+}
+#touch.dim > :not(.pause, .skip) {
+  opacity: 0.16;
+  transition: opacity 0.6s;
+}
+#touch span {
+  font-size: clamp(10px, 0.205em, 14px);
+  line-height: 1;
+  direction: rtl;
+}
+#touch svg {
+  width: 0.4em;
+  height: 0.4em;
+  stroke-width: 2.3;
+}
+#touch .primary {
+  width: 1.34em;
+  height: 1.34em;
+  right: calc(var(--r) + 0.22em);
+  bottom: calc(var(--b) + 0.28em);
+  color: var(--ink);
+  background: linear-gradient(155deg, #fff889, #ffcf13 65%, #ff9b0a);
+  border: 2px solid #fff398;
+  box-shadow:
+    0 0 0 2px #041636ad,
+    inset 0 -0.06em #eb830e,
+    0 4px 10px #0005;
+  text-shadow: none;
+  font-weight: 900;
+}
+#touch .primary svg {
+  width: 0.57em;
+  height: 0.57em;
+}
+#touch .primary span {
+  font-size: 0.24em;
+}
+#touch .evade {
+  right: calc(var(--r) + 1.82em);
+  bottom: var(--b);
+  width: 1.1em;
+  height: 1.1em;
+}
+#touch .inner {
+  right: calc(var(--r) + 1.57em);
+  bottom: calc(var(--b) + 1.32em);
+}
+#touch .power {
+  right: calc(var(--r) + 0.26em);
+  bottom: calc(var(--b) + 1.85em);
+}
+#touch .action {
+  right: calc(var(--r) + 2.98em);
+  bottom: calc(var(--b) + 0.84em);
+}
+#touch .action[data-act='use'] {
+  background: #075351;
+  border-color: #7bffcb;
+  opacity: 0.97;
+}
+#touch .view {
+  left: calc(var(--l) + 0.05em);
+  bottom: calc(var(--b) + 2.7em);
+}
+#touch .guard {
+  left: calc(var(--l) + 1.24em);
+  bottom: calc(var(--b) + 2.88em);
+}
+#touch .aux {
+  left: calc(var(--l) + 2.4em);
+  bottom: calc(var(--b) + 2.42em);
+}
+#touch .jump {
+  left: calc(var(--l) + 2.8em);
+  bottom: calc(var(--b) + 1.21em);
+}
+#touch[data-context='foot'] .jump {
+  left: auto;
+  right: calc(var(--r) + 2.71em);
+  bottom: calc(var(--b) + 2.05em);
+}
+#touch .pause,
+#touch .skip {
+  height: 44px;
+  top: var(--t);
+  right: var(--r);
+  width: 44px;
+  opacity: max(0.7, var(--opacity));
+}
+#touch .pause span {
+  display: none;
+}
+#touch .pause svg {
+  width: 21px;
+  height: 21px;
+}
+#touch .skip {
+  right: calc(var(--r) + 56px);
+  flex-direction: row;
+  gap: 6px;
+  width: 90px;
+  border-radius: 24px;
+}
+#touch:not(:has(.pause:not([hidden]))) .skip {
+  right: var(--r);
+}
+#touch .skip span {
+  font-size: 15px;
+}
+#touch .skip svg {
+  width: 18px;
+  height: 18px;
+}
+#touch button.held {
+  opacity: 1;
+  transform: scale(0.91);
+  border-color: var(--sun);
+  box-shadow:
+    0 0 0 3px #ffcb224d,
+    inset 0 0 12px #ffd62566;
+}
+#touch button.ready {
+  background: #60ffb0;
+  color: #052541;
+  text-shadow: none;
+  border-color: white;
+  opacity: 1;
+  box-shadow: 0 0 15px #41ff9a;
+}
+#joystick {
+  left: calc(var(--l) + 1.4em);
+  bottom: calc(var(--b) + 1.31em);
+  translate: -50% 50%;
+  width: 2.28em;
+  height: 2.28em;
+  background: radial-gradient(circle, #081d4155 35%, #071b399a);
+}
+#joystick i {
+  width: 1em;
+  height: 1em;
+  background: linear-gradient(145deg, #e9f9ffeb, #94b7dad9);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #03173499;
+}
+#joystick::before,
+#joystick::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: white;
+  border-radius: 50%;
+  box-shadow:
+    0 -0.92em white,
+    0 0.92em white;
+}
+#joystick::after {
+  transform: rotate(90deg);
+}
+#joystick.active {
+  opacity: 0.95;
+  pointer-events: none;
+}
+#joystick.running i {
+  background: var(--sun);
+  border-color: #fff699;
+}
+#touch[data-context='drive'] #joystick {
+  width: 2.86em;
+  height: 1.08em;
+  bottom: calc(var(--b) + 0.93em);
+  left: calc(var(--l) + 1.55em);
+  border-radius: 0.6em;
+}
+#touch[data-context='drive'] #joystick::before {
+  display: none;
+}
+#touch[data-context='drive'] #joystick::after {
+  box-shadow:
+    0 -1.15em white,
+    0 1.15em white;
+}
+#touch[data-context='drive'] .guard {
+  left: var(--l);
+  bottom: calc(var(--b) + 1.84em);
+}
+#touch[data-context='drive'] .jump {
+  left: calc(var(--l) + 1.19em);
+  bottom: calc(var(--b) + 2.06em);
+}
+#touch[data-context='drive'] .aux {
+  bottom: calc(var(--b) + 1.84em);
+}
+
+/* Compact status and subtitles stay in the open space between the thumbs. */
+.touch #cine small,
+.touch #movie small,
+.touch #helpDrive,
+.touch #controls7,
+.touch #prompt,
+.touch .meters .face,
+.touch .mission span,
+.touch #speed small,
+.touch #portrait,
+.touch #streak7,
+.touch #strip span,
+.touch #weapon,
+.touch:has(#ui.shade) #overlay {
+  display: none;
+}
+.touch :is(.hud, #hallUI) {
+  font-size: clamp(12px, 1.5vw, 16px);
+}
+.touch
+  :is(
+    .meters,
+    .mission,
+    #speed,
+    #direction,
+    #hint,
+    #boss,
+    #notice,
+    #ticket7,
+    #strip,
+    #lior,
+    #warning,
+    #score
+  ) {
+  padding: 0.36em 0.66em;
+  border-width: 1px;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #031632b8;
+}
+.touch :is(.meters, #speed, #ticket7) {
+  left: var(--l);
+  top: var(--t);
+  bottom: auto;
+}
+.touch .lines {
+  margin: 0;
+  gap: 0.2em;
+}
+.touch .meter i {
+  min-width: 54px;
+}
+.touch .meter em {
+  font-size: 0.87em;
+}
+.touch .mission,
+.touch #strip {
+  right: calc(var(--r) + 55px);
+  top: var(--t);
+  max-width: 42vw;
+  gap: 1px;
+}
+.touch .mission strong {
+  font-size: 1.16em;
+}
+.touch #score {
+  left: var(--l);
+  top: calc(var(--t) + 4.7em);
+  bottom: auto;
+}
+.touch #chain {
+  top: calc(var(--t) + 5.25em);
+  font-size: 1.52em;
+  left: calc(var(--l) + 3.5em);
+}
+.touch #pop {
+  font-size: clamp(21px, 3.3vw, 39px);
+  top: 27%;
+}
+.touch #warning,
+.touch .hud:has(~ #boss:not([hidden])) #warning {
+  top: calc(var(--t) + 4.9em);
+}
+/* Danger takes priority over wave announcements and speech bubbles. */
+.touch #warning {
+  z-index: 1;
+}
+.touch #pop:has(~ #warning:not(:empty)),
+.touch .hud:has(#warning:not(:empty)) ~ #notice,
+.touch #warning:not(:empty) ~ #tags .tag small {
+  display: none;
+}
+.touch #speed {
+  font-size: 12px;
+  min-width: 8em;
+}
+.touch #gear {
+  font-size: 1.3em;
+  margin: 0.12em 0.4em 0 0;
+}
+.touch #km {
+  font-size: 1.8em;
+}
+.touch #direction {
+  left: calc(var(--l) + 106px);
+  top: var(--t);
+  gap: 0.4em;
+  font-size: 12px;
+}
+.touch .hud:not(.driving) ~ #direction {
+  left: var(--l);
+  top: calc(var(--t) + 56px);
+}
+.touch .hud:not(.driving):has(~ #direction:not([hidden])) #score {
+  display: none;
+}
+.touch #hint,
+.touch #speech7,
+.touch #boss ~ #sub:not([hidden]) {
+  bottom: var(--b);
+  text-align: center;
+  padding: 0.45em 0.75em;
+  font-size: clamp(13px, 1.65vw, 17px);
+  width: max-content;
+  max-width: var(--lane);
+}
+.touch #hint {
+  max-width: calc(var(--lane) + 1em);
+}
+.touch #hint:has(~ #sub:not([hidden])) {
+  bottom: calc(var(--b) + 4.65em);
+}
+.touch #movie:not([hidden]) ~ #sub:not([hidden]),
+.touch .film #speech7 {
+  bottom: max(9%, var(--b));
+  max-width: 84vw;
+}
+.touch #boss,
+.touch #lior {
+  font-size: clamp(12px, 1.5vw, 17px);
+  top: var(--t);
+  width: min(31%, 300px);
+}
+.touch #notice,
+.touch #info7 {
+  font-size: clamp(14px, 1.8vw, 21px);
+  top: calc(var(--t) + 4.2em);
+}
+.touch #ticket7 {
+  font-size: 11px;
+  width: 11.8em;
+  gap: 0;
+}
+.touch #incoming {
+  font-size: clamp(13px, 1.7vw, 18px);
+  padding: 0.35em 0.67em;
+  bottom: calc(var(--b) + 4.4em);
+  max-width: var(--lane);
+}
+.touch #title7 {
+  font-size: min(6vw, 7vh);
+}
+.touch #seatLabels span {
+  min-width: 2.25em;
+}
+
+/* Touch menus scroll independently. Leave browser gestures available there. */
+.touch #ui button {
+  touch-action: manipulation;
+}
+.touch #utils {
+  top: var(--t);
+  left: var(--l);
+}
+.touch .place {
+  bottom: var(--b);
+  left: var(--l);
+}
+.touch .panel {
+  max-height: calc(100% - var(--t) - var(--b));
+  max-width: calc(100% - var(--l) - var(--r));
+  overscroll-behavior: contain;
+}
+.touch .panel.small {
+  width: min(460px, 93vw);
+}
+.touch .back {
+  min-height: 38px;
+  top: 1em;
+}
+.touch .rows input {
+  height: 28px;
+  min-width: 70px;
+}
+.touch .gesture-guide p {
+  text-align: right;
+  display: flex;
+  gap: 0.82em;
+  margin: 0.85em 0;
+}
+.gesture-guide svg,
+.gesture-guide b {
+  color: var(--sun);
+}
+.gesture-guide svg {
+  width: 1.5em;
+  height: 1.5em;
+}
+.touch .hallResult .summary {
+  font-size: 14px;
+}
+@media (max-height: 540px) {
+  .touch .rack {
+    width: min(40vw, 73vh);
+    left: 74%;
+    gap: 1vh;
+  }
+  .touch .rack nav {
+    gap: 1.2vh;
+    width: 88%;
+  }
+  .touch .logo {
+    width: 78%;
+  }
+  .touch .rack .choice {
+    font-size: clamp(14px, 4.15vh, 19px);
+    height: 10.35vh;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+  }
+  .touch .rack .primary {
+    height: 11.5vh;
+    font-size: clamp(16px, 4.8vh, 22px);
+  }
+  .touch .panel {
+    padding: 12px 20px;
+    border-radius: 17px;
+    font-size: 14px;
+  }
+  .touch .panel h1,
+  .touch .panel h2 {
+    font-size: 25px;
+    margin-bottom: 0.25em;
+  }
+  .touch .back {
+    top: 4px;
+  }
+  .touch .panel nav {
+    gap: 1.5vh;
+  }
+  .touch .panel .choice {
+    height: clamp(35px, 10.7vh, 46px);
+    font-size: 16px;
+  }
+  .touch .select {
+    grid-template-columns: 0.75fr 1fr;
+    gap: 1.5em;
+  }
+  .touch .select p {
+    margin: 0.37em auto;
+  }
+  .touch .stages {
+    margin-bottom: 0.5em;
+  }
+  .touch .stages button {
+    min-height: 39px;
+  }
+  .touch .map {
+    width: min(53vh, 100%);
+    justify-self: center;
+    font-size: 13px;
+  }
+  .touch .map .marker {
+    left: 35%;
+    top: 31%;
+    min-height: 34px;
+  }
+  .touch .map .rishon {
+    left: 43%;
+    top: 57%;
+  }
+  .touch .map span:nth-of-type(1) {
+    top: 12% !important;
+  }
+  .touch .map span:nth-of-type(2) {
+    left: 72% !important;
+    top: 43% !important;
+  }
+  .touch .stars {
+    font-size: 1.24em;
+  }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  html.touch {
+    --d: 44px;
+    --b: max(6px, env(safe-area-inset-bottom));
+  }
+  .touch #score,
+  .touch #chain {
+    display: none;
+  }
+  .touch .meters {
+    font-size: 11px;
+  }
+  .touch #warning,
+  .touch #notice {
+    top: calc(var(--t) + 3.8em);
+  }
+  .touch .panel {
+    padding: 8px 16px;
+  }
+  .touch .select {
+    display: block;
+  }
+  .touch .map {
+    display: none;
+  }
+  .touch .rack {
+    flex-direction: row;
+    width: 59vw;
+    left: 65%;
+    gap: 3vw;
+  }
+  .touch .rack .logo {
+    width: 38%;
+  }
+  .touch .rack .choice {
+    min-height: 34px;
+  }
+  .touch .rack nav {
+    gap: 6px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  html.touch {
+    --d: clamp(44px, 12.4vw, 63px);
+    --lane: 84vw;
+  }
+  .touch .rack .choice {
+    min-height: 46px;
+    font-size: 18px;
+  }
+  .touch .rack .primary {
+    min-height: 54px;
+    font-size: 21px;
+  }
+  .touch .panel {
+    padding: 16px;
+    font-size: 15px;
+  }
+  .touch .panel h1,
+  .touch .panel h2 {
+    font-size: 29px;
+  }
+  .touch .map {
+    display: none;
+  }
+  .touch .stages button {
+    font-size: 14px;
+  }
+  .touch .select {
+    display: block;
+  }
+  .touch .result2 .summary {
+    column-gap: 0.5em;
+    font-size: 13px;
+  }
+  .touch .result2 .choice {
+    max-width: 48%;
+    font-size: 15px;
+  }
+  .touch .mission,
+  .touch #strip {
+    max-width: calc(100% - 216px);
+    font-size: 12px;
+  }
+  .touch .mission strong {
+    font-size: 1em;
+  }
+  .touch #direction {
+    left: var(--l);
+    top: calc(var(--t) + 56px);
+  }
+  .touch #boss,
+  .touch #lior {
+    width: 62%;
+    top: calc(var(--t) + 80px);
+  }
+  .touch #warning,
+  .touch #notice,
+  .touch #info7 {
+    top: calc(var(--t) + 110px);
+  }
+  .touch .hud:has(~ #boss:not([hidden])) #warning,
+  .touch #hallUI:has(#lior:not([hidden])) #info7 {
+    top: calc(var(--t) + 142px);
+  }
+  .touch #speech7,
+  .touch #boss ~ #sub:not([hidden]),
+  .touch #hint {
+    bottom: calc(var(--b) + 4 * var(--d));
+  }
+  .touch #hint:has(~ #sub:not([hidden])) {
+    bottom: calc(var(--b) + 4 * var(--d) + 4.8em);
+  }
+  .touch #incoming {
+    bottom: auto;
+    top: calc(var(--t) + 84px);
+  }
+  .touch #hallUI:has(#lior:not([hidden])) #incoming,
+  .touch #overlay:has(#boss:not([hidden])) #notice {
+    top: calc(var(--t) + 142px);
+  }
+  .touch #incoming:not([hidden]) ~ #info7 {
+    display: none;
+  }
+  .touch .hud:has(~ #boss:not([hidden])) #chain {
+    top: calc(var(--t) + 7.6em);
+  }
+  .touch .hud:has(~ #boss:not([hidden])) #pop,
+  .touch #chain:not(:empty) ~ #pop {
+    top: 31%;
+  }
+  .touch #pop {
+    top: 24%;
+  }
+  #touch .action {
+    right: calc(var(--r) + 1.5em);
+    bottom: calc(var(--b) + 2.6em);
+  }
+  #touch[data-context='foot'] .jump {
+    right: calc(var(--r) + 2.6em);
+    bottom: calc(var(--b) + 1.98em);
+  }
+  #touch .aux {
+    left: calc(var(--l) + 2.36em);
+    bottom: calc(var(--b) + 2.69em);
+  }
+  #touch[data-context='drive'] .aux {
+    bottom: calc(var(--b) + 1.84em);
+  }
+}

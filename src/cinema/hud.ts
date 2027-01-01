@@ -22,6 +22,7 @@ function locate(n: HTMLElement, pos: Vector3, c: PerspectiveCamera) {
   n.style.top = 50 - q.y * 50 + '%'
 }
 export function showHall(m: CinemaMission, c: PerspectiveCamera) {
+  const touch = document.documentElement.classList.contains('touch')
   const p = m.player,
     phase = m.phase,
     d = m.dialogue,
@@ -81,16 +82,24 @@ export function showHall(m: CinemaMission, c: PerspectiveCamera) {
     dir = origin ? origin.x - p.pos.x : 0
   const text =
     m.flashTimer > 0
-      ? 'פלאש! החזיקו Q או התכופפו עם S'
+      ? touch
+        ? 'פלאש! החזיקו הגנה או התכופפו'
+        : 'פלאש! החזיקו Q או התכופפו עם S'
       : cup && !m.held
         ? m.canCatch
-          ? 'E  •  תפיסה'
+          ? touch
+            ? 'תפסו עכשיו!'
+            : 'E  •  תפיסה'
           : 'היכונו לתפוס'
         : !p.rear
-          ? 'C  •  הסתובבו'
+          ? touch
+            ? 'לחצו על סיבוב'
+            : 'C  •  הסתובבו'
           : prep?.fake
             ? 'שימו לב…'
-            : 'A / D  •  התחמקו'
+            : touch
+              ? 'התחמקו הצידה'
+              : 'A / D  •  התחמקו'
   caption(danger.children[1], (dir > 1 ? '◀  ' : '') + text + (dir < -1 ? '  ▶' : ''))
   danger.className = m.canCatch ? (n!.left <= 0.1 * save.settings.catchScale ? 'perfect7' : 'ready7') : ''
   danger.style.setProperty('--angle', Math.round(n ? (360 * n.left) / n.duration : 360) + 'deg')
@@ -104,7 +113,9 @@ export function showHall(m: CinemaMission, c: PerspectiveCamera) {
     m.duration > 0
       ? m.message
       : phase === 'noise' && !p.rear && t > 2.2 && t < 10.1
-        ? 'מישהו מדבר מאחוריכם  ·  C למבט לאחור'
+        ? touch
+          ? 'מישהו מדבר מאחוריכם  ·  לחצו על סיבוב'
+          : 'מישהו מדבר מאחוריכם  ·  C למבט לאחור'
         : '',
   )
   const hints =

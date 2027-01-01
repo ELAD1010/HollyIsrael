@@ -2,6 +2,8 @@ import { cinema } from './cinema/timeline'
 import './ui/style.css'
 import './ui/hud.css'
 import './ui/street.css'
+import { TouchControls } from './ui/touch'
+import './ui/touch.css'
 import R from '@dimforge/rapier3d-compat'
 import { loop } from './core/loop'
 import { Input, defaults, type Action } from './core/input'
@@ -28,6 +30,7 @@ export class Game {
   level = yamit
   ready = Promise.all([R.init(), this.assets.load(), document.fonts.ready])
   mode: Mode = 'home'
+  touch = new TouchControls(this)
   screen = 'home'
   s?: Session
   cinema?: Timeline
@@ -74,7 +77,8 @@ export class Game {
       if (this.mode === 'play' && !this.debug?.open) this.pause()
     })
     document.addEventListener('pointerlockchange', () => {
-      if (!document.pointerLockElement && this.mode === 'play' && !this.debug?.open) this.pause()
+      if (!this.touch.enabled && !document.pointerLockElement && this.mode === 'play' && !this.debug?.open)
+        this.pause()
     })
     document.addEventListener('fullscreenchange', menus.utilities)
     loop(
@@ -233,6 +237,7 @@ export class Game {
     if (mode !== 'play')
       this.sound.speech?.sync(mode === 'pause' ? this.s?.mission?.dialogue.cue : undefined, mode === 'pause')
     this.screen = mode
+    this.touch.reset()
     this.input.reset()
     this.input.active = mode === 'play'
     if (['home', 'pause', 'end'].includes(mode)) document.exitPointerLock?.()
@@ -400,13 +405,15 @@ export class Game {
     }
   }
   render(dt: number) {
+    this.touch.update()
     if (this.mode !== 'pause' && this.mode !== 'end') this.time += dt * this.slow
     if (this.mode === 'home' || this.mode === 'loading') this.stage.title(this.time)
     else if (this.s) {
       const frame = ['play', 'intro'].includes(this.mode) ? dt * this.slow : 0
       this.stage.render(this.s, frame, this.time)
-      if (this.s.theater && this.mode === 'play') this.sound.hall?.sync(this.s.theater.dialogue.cue)
       this.sound.camera(this.stage.cam)
+      if (this.s.theater && this.mode === 'play')
+        this.sound.hall?.sync(this.s.theater.dialogue.cue, false, this.s.theater)
       const m = this.s.mission
       if (this.mode === 'play') this.sound.speech?.sync(m?.dialogue.cue)
       const car = m?.fleet.cars

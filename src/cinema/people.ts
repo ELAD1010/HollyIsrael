@@ -339,8 +339,8 @@ export class Cast extends T.Group {
           : hero
             ? taking
             : foe === m.boss &&
-                (bossIntro || (phase === 'argue' && bktime > 11.3) || (m.ai.phase === 3 && phase === 'boss'))
-              ? M.smoothstep(bktime, phase === 'argue' ? 11.3 : 0, phase === 'argue' ? 12.5 : 1.1)
+                (bossIntro || (phase === 'argue' && bktime > 10.52) || (m.ai.phase === 3 && phase === 'boss'))
+              ? M.smoothstep(bktime, phase === 'argue' ? 10.52 : 0, phase === 'argue' ? 11.68 : 1.1)
               : 0
       const turn =
         hero && !m.outside

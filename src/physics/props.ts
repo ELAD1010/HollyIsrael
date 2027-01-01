@@ -7,6 +7,7 @@ export type Placement = [Kind, number, number, number?, number?]
 export class Prop {
   body: R.RigidBody
   owner?: Fighter
+  pickupSide = 1
   reserved?: Fighter
   source?: Fighter
   pos = new V()
@@ -68,6 +69,9 @@ export class Prop {
   attach(f: Fighter) {
     if (f.held || this.reserved !== f || this.owner || this.wet || this.pos.distanceTo(f.pos) > 2.55)
       return false
+    // Keep the lift on the same side even if the player turns mid-pickup.
+    const side = (this.pos.x - f.pos.x) * Math.cos(f.yaw) - (this.pos.z - f.pos.z) * Math.sin(f.yaw)
+    this.pickupSide = side < 0 ? -1 : 1
     this.owner = f
     this.body.setEnabled(false)
     f.held = this
@@ -102,6 +106,9 @@ export class Prop {
     this.body.setLinvel(vel, true)
     this.body.setAngvel({ x: throwing ? 6 : 1, y: 1, z: throwing ? 4 : 0 }, true)
     this.body.setEnabled(true)
+    // Keep the lift on the same side even if the player turns mid-pickup.
+    const side = (this.pos.x - f.pos.x) * Math.cos(f.yaw) - (this.pos.z - f.pos.z) * Math.sin(f.yaw)
+    this.pickupSide = side < 0 ? -1 : 1
     this.owner = f.held = undefined
     if (f.slot === 3) f.slot = 1
     if (throwing) {

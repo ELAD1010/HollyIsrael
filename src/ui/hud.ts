@@ -110,7 +110,7 @@ export class HUD {
       'prompt',
       p.held
         ? prompt('throw', 'כדי לזרוק') + '  •  ' + prompt('use', 'כדי להניח')
-        : c.near
+        : c.near && p.action !== 'pickup'
           ? prompt('use', 'כדי להרים ' + c.near.weapon.spec.name)
           : '',
     )

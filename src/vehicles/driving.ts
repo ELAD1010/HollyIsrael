@@ -8,7 +8,7 @@ import { save } from '../core/save'
 export function input(keys: Controls) {
   return {
     gas: +keys.held('forward') - +keys.held('back'),
-    turn: +keys.held('left') - +keys.held('right'),
+    turn: keys.stick ? -keys.stick.x : +keys.held('left') - +keys.held('right'),
     stop: keys.held('jump'),
   }
 }

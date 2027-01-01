@@ -9,8 +9,16 @@ import { Follow } from './camera'
 import { paint } from './summer'
 import { save } from '../core/save'
 import type { Session } from '../levels/session'
-import type { Fighter } from '../combat/fighter'
+import { pickupContact, type Fighter } from '../combat/fighter'
 import type { Prop } from '../physics/props'
+function groundPose(o: Prop, position: T.Vector3, rotation: T.Quaternion) {
+  position.copy(o.pos)
+  rotation.copy(o.body.rotation())
+  if (o.kind === 'knife') {
+    rotation.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2))
+    position.add(new T.Vector3(0, 0.25, 0).applyQuaternion(rotation))
+  }
+}
 const shadowMap = paint(64, 64, (c) => {
   const r = c.createRadialGradient(32, 32, 0, 32, 32, 32)
   r.addColorStop(0, '#1b10259e')
@@ -111,6 +119,11 @@ export class Stage {
     }
     for (const c of [this.cam, this.titleCam]) {
       c.aspect = innerWidth / innerHeight
+      // Keep nearby opponents and the road in view when the phone is upright.
+      if (c === this.cam)
+        c.zoom = document.documentElement.classList.contains('touch')
+          ? T.MathUtils.clamp(Math.sqrt(c.aspect), 0.62, 1)
+          : 1
       c.updateProjectionMatrix()
     }
   }
@@ -253,19 +266,34 @@ export class Stage {
           bones.handR.getWorldPosition(obj.position)
           bones.handR.getWorldQuaternion(obj.quaternion)
           obj.rotateX(-0.45)
-          continue
+        } else {
+          bones.handL.getWorldPosition(obj.position)
+          obj.position.lerp(bones.handR.getWorldPosition(new T.Vector3()), 0.5)
+          obj.position.y += o.kind === 'chair' ? 0.41 : 0.32
+          if (o.kind === 'chair') {
+            obj.position.x += Math.sin(f.yaw) * 0.18
+            obj.position.z += Math.cos(f.yaw) * 0.18
+          }
+          obj.rotation.set(-0.33, f.yaw, 0, 'YXZ')
         }
-        bones.handL.getWorldPosition(obj.position)
-        obj.position.lerp(bones.handR.getWorldPosition(new T.Vector3()), 0.5)
-        obj.position.y += o.kind === 'chair' ? 0.41 : 0.32
-        obj.rotation.set(-0.33, f.yaw, 0, 'YXZ')
+        if (f.action === 'pickup' && f.phase < 0.95) {
+          // Ease out of the last physics pose instead of snapping to the hands.
+          const ground = new T.Vector3()
+          const rotation = new T.Quaternion()
+          groundPose(o, ground, rotation)
+          const weight = 1 - T.MathUtils.smoothstep(f.phase, pickupContact, 0.95)
+          obj.position.lerp(ground, weight)
+          obj.quaternion.slerp(rotation, weight)
+          // Curve rear pickups around the shoulder, keeping the camera and aim fixed.
+          const sin = Math.sin(f.yaw),
+            cos = Math.cos(f.yaw)
+          const ahead = (ground.x - f.pos.x) * sin + (ground.z - f.pos.z) * cos
+          const arc = (1 - T.MathUtils.smoothstep(ahead, -0.6, 0.6)) * 4 * weight * (1 - weight)
+          obj.position.x += cos * o.pickupSide * arc * 0.9
+          obj.position.z -= sin * o.pickupSide * arc * 0.9
+        }
       } else {
-        obj.position.copy(o.pos)
-        obj.quaternion.copy(o.body.rotation())
-        if (o.kind === 'knife') {
-          obj.rotateX(Math.PI / 2)
-          obj.position.add(new T.Vector3(0, 0.25, 0).applyQuaternion(obj.quaternion))
-        }
+        groundPose(o, obj.position, obj.quaternion)
         const sh = obj.children[0]
         sh.scale.setScalar(o.kind === 'bottle' || o.kind === 'knife' ? 0.24 : o.kind === 'ball' ? 0.57 : 0.88)
         sh.visible = o.pos.y < 1 && !o.wet

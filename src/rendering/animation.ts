@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { jumpSpeed, strides, type Fighter } from '../combat/fighter'
+import { jumpSpeed, pickupContact, strides, type Fighter } from '../combat/fighter'
 // Bind pose joint locations in model space
 export const joints: Record<string, [string, number, number, number]> = {
   hips: ['', 0, 0.91, 0],
@@ -153,16 +153,35 @@ function pose(id: string, u: number) {
       dy -= 0.19 * pop
       set({ chest: [0.18 + 0.43 * pop], head: [-0.21 * pop], armL: [0.21, 0, -0.54], armR: [0.28, 0, 0.54] })
       break
-    case 'pickup':
-      dy -= pop * 0.37
+    case 'pickupKnife':
+    case 'pickup': {
+      const lift = T.MathUtils.smoothstep(u, pickupContact, 1)
+      const bend = T.MathUtils.smoothstep(u, 0, pickupContact) - lift
+      dy -= bend * 0.37
+      const arm = -0.44 - 1.14 * bend - 1.81 * lift
+      const elbow = -1.72 + 1.4 * bend + 0.87 * lift
       set({
-        chest: [0.16 + 0.96 * pop],
-        armL: [-0.4 * pop],
-        armR: [-0.4 * pop],
-        foreL: [-0.32],
-        foreR: [-0.32],
+        chest: [0.16 + 0.96 * bend - 0.09 * lift],
+        head: [-0.12 - 0.32 * bend],
+        armL: [arm, 0, -0.32 * lift],
+        armR: [arm, 0, 0.32 * lift],
+        foreL: [elbow, 0.31 * lift],
+        foreR: [elbow, -0.31 * lift],
       })
+      if (id === 'pickupKnife') {
+        // Rise into the one-handed stance instead of hoisting the knife overhead.
+        dy -= 0.06 * lift
+        set({
+          chest: [0.16 + 0.96 * bend + 0.02 * lift, 0.24 * lift],
+          armL: [-0.55 - 0.24 * bend - 0.15 * lift, 0, -0.21],
+          foreL: [-1.38],
+          armR: [-0.44 - 1.31 * bend - 0.12 * lift, 0, 0.43 * lift],
+          foreR: [-1.72 + 1.4 * bend + 0.63 * lift],
+          handR: [-0.19 * lift],
+        })
+      }
       break
+    }
     case 'block':
     case 'blind':
     case 'crack': {
@@ -297,6 +316,7 @@ function pose(id: string, u: number) {
       'hold',
       'land',
       'pickup',
+      'pickupKnife',
       'left',
       'right',
       'heavy',
@@ -479,6 +499,15 @@ export function clip(id: string, lateral = 0, forward = 0, gait: Fighter['gait']
   }
   return clips.get(name)!
 }
+// The attack clock drives the pose, including during a hit pause. Keep the
+// limb extended through the active window even on moves with short recovery.
+export function strikePhase(f: Fighter) {
+  const { windup, active, recovery } = f.attack!
+  const elapsed = f.age - windup
+  if (elapsed < 0) return (0.45 * f.age) / windup
+  if (elapsed < active) return 0.45 + (0.14 * elapsed) / active
+  return 0.59 + (0.41 * (elapsed - active)) / recovery
+}
 export class Animator {
   mixer: T.AnimationMixer
   current?: T.AnimationAction
@@ -489,15 +518,14 @@ export class Animator {
   play(f: Fighter, dt: number) {
     const gait = f.action ? '' : f.gait
     let id = f.action || f.motion
+    if (id === 'pickup' && (f.target ?? f.held)?.kind === 'knife') id = 'pickupKnife'
     if (id === 'fall' && f.special === 'boss' && !f.alive) id = 'bossKO'
     if (!gait && !f.action) {
       if (id === 'carry') id = 'hold'
       else if (id === 'strafe' || id === 'run' || id === 'sprint' || id === 'back') id = 'guard'
     }
     const phase = f.attack
-      ? f.age < f.attack.windup
-        ? (0.45 * f.age) / f.attack.windup
-        : 0.45 + (0.55 * (f.age - f.attack.windup)) / (f.duration - f.attack.windup)
+      ? strikePhase(f)
       : f.action
         ? f.phase
         : gait
@@ -511,7 +539,10 @@ export class Animator {
         : clip(id, gait === 'strafe' ? f.lateral : 0, f.longitudinal, gait)
     if (sequence.name !== this.name) {
       const next = this.mixer.clipAction(sequence).reset().play()
-      if (this.current) next.crossFadeFrom(this.current, 0.075, false)
+      if (this.current) {
+        const blend = f.attack ? Math.min(0.075, f.attack.windup * 0.48) : 0.075
+        next.crossFadeFrom(this.current, blend, false)
+      }
       this.name = sequence.name
       this.current = next
     }

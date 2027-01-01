@@ -29,6 +29,25 @@ test('Hall 7 unlock, film playback, checkpoint, counterthrows, boss and results'
   await p.keyboard.press('Enter')
   await expect(p.locator('#speech7')).toContainText('רגע, זה לא אני?')
   await p.waitForFunction(() => window.game.sound.hall?.track.active)
+  // Check the actual decoded files, including the shorter battle lines.
+  const recordings = await p.evaluate(() => {
+    const hall = window.game.sound.hall!
+    const lines = window.game.s!.theater!.dialogue.script
+    const failures: string[] = []
+    for (const [id, line] of Object.entries(lines)) {
+      const clip = hall.track.clips.get(id as keyof typeof lines)
+      if (!clip || clip.duration > line.seconds) {
+        failures.push(id)
+        continue
+      }
+      const pcm = clip.getChannelData(0)
+      let energy = 0
+      for (const sample of pcm) energy += sample * sample
+      if (Math.sqrt(energy / pcm.length) < 0.035) failures.push(id)
+    }
+    return failures
+  })
+  expect(recordings).toEqual([])
   await snap('recognition')
   const screen = () => p.evaluate(() => window.game.stage.hall!.decor.screen.video.currentTime)
   const before = await screen()

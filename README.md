@@ -1,6 +1,6 @@
 # עושים פה סדר
 
-A Hebrew, right-to-left arcade brawler for desktop browsers. Survive **מהומת הכיסאות** on the pool deck at ימית 2000 to unlock **מלחמת החניות**, a driving and combat mission in Holon. Finishing the parking fight unlocks **שקט, מתחיל הסרט!** at Cinema City in Rishon LeZion. All three events, the parking ticket and the adult characters are fictional. The park is a stylized reconstruction based on the supplied references.
+A Hebrew, right-to-left arcade brawler for phones and desktop browsers. Survive **מהומת הכיסאות** on the pool deck at ימית 2000 to unlock **מלחמת החניות**, a driving and combat mission in Holon. Finishing the parking fight unlocks **שקט, מתחיל הסרט!** at Cinema City in Rishon LeZion. All three events, the parking ticket and the adult characters are fictional. The park is a stylized reconstruction based on the supplied references.
 
 ![Main menu](docs/screens/menu.jpg)
 
@@ -14,6 +14,16 @@ npm run dev
 ```
 
 Open the URL printed by Vite. Choose **התחלת משחק** or open **בחירת שלב** and select **חולון**. Space or Enter skips the flyover. The first user gesture enables sound. If the browser declines pointer lock, click inside the canvas. Esc opens the pause menu. Settings, bindings, best score and stars are stored locally per browser origin.
+
+## Playing on a phone
+
+Use landscape for the widest view. Touch controls also work in portrait. For a local test on a trusted Wi-Fi network, run `npm run build` and then `npm run preview -- --host 0.0.0.0`. Open the Network URL printed by Vite on the phone. Saved progress is local to that browser and address.
+
+- Drag from the lower left to move. Push farther to run. Swipe the open area to turn the camera. The two gestures and combat buttons can be used together.
+- Tap the gold button to punch. Hold the shield or spray, or tap the crosshair to lock on. A hand appears in reach of a prop. Carrying one reveals the throw and drop controls.
+- In a car, steer horizontally on the left and hold the pedals on the right. Hold the brake to reverse. The exit control appears at a stop.
+- In the theater, lean with the stick and pull down to duck. Tap the green catch button, choose a target, hold to charge and release to throw. Dragging while charging adjusts aim.
+- Use **שליטה במגע** for the in-game guide and **הגדרות** to change button opacity and look sensitivity.
 
 ## Playing without a mouse
 

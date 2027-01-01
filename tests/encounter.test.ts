@@ -311,3 +311,67 @@ test('example area projectile travels before applying radial damage and stun', (
   expect(a.action).toBe('stagger')
   expect(s.weapons.shots).toHaveLength(0)
 })
+
+test('three fast taps finish one combo, with no repeated strikes from holding', () => {
+  s.freeze = true
+  const sequence: string[] = []
+  const frames: number[] = []
+  for (let frame = 0; frame < 100; frame++) {
+    const press = [0, 5, 10].includes(frame)
+    s.step(STEP, { held: (k) => k === 'light', pressed: (k) => k === 'light' && press }, Math.PI)
+    if (s.hero.attack && s.hero.age === 0) {
+      sequence.push(s.hero.action)
+      frames.push(frame)
+    }
+  }
+  expect(sequence).toEqual(['left', 'right', 'upper'])
+  expect(frames[1]).toBeLessThanOrEqual(18)
+  expect(frames[2]).toBeLessThanOrEqual(37)
+  expect(events.filter((e) => e === 'trail')).toHaveLength(3)
+  expect(s.hero.action).toBe('')
+})
+test('a heavy input replaces the remaining light taps, a dodge cancels them', () => {
+  s.freeze = true
+  run(4, 'light')
+  run(4, 'light')
+  run(3, 'light')
+  run(8, 'heavy')
+  expect(s.hero.action).toBe('heavy')
+  run(46)
+  run(5, 'light')
+  run(4, 'light')
+  run(2, 'light')
+  run(3, 'dodge')
+  expect(s.hero.action).toBe('dodge')
+  run(39)
+  expect(events.filter((e) => e === 'whoosh')).toHaveLength(3)
+})
+test('the first trail and damage share the first active frame', () => {
+  s.freeze = true
+  const target = s.enemies[0]
+  target.pos.copy(s.hero.pos).z -= 1.5
+  run(1, 'light')
+  while (s.hero.age + STEP < attacks.left.windup) run(1)
+  expect(events).not.toContain('trail')
+  expect(target.hp).toBe(target.max)
+  run(1)
+  expect(events).toContain('trail')
+  expect(target.hp).toBe(target.max - attacks.left.damage)
+})
+test('pickup attaches during the bend and preserves an early throw tap', () => {
+  s.freeze = true
+  const prop = s.props[0],
+    p = s.hero
+  p.pos.copy(prop.pos).setY(0).z += 1.15
+  run(3, 'use')
+  run(7, 'throw')
+  expect(p.held).toBeUndefined()
+  run(1)
+  expect(p.held).toBe(prop)
+  expect(p.action).toBe('pickup')
+  run(10)
+  expect(p.action).toBe('throw')
+  run(16)
+  expect(prop.source).toBe(p)
+  expect(events.filter((e) => e === 'equip')).toHaveLength(1)
+})
